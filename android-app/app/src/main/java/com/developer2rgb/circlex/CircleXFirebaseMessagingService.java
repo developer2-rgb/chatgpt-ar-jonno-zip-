@@ -21,7 +21,7 @@ public class CircleXFirebaseMessagingService extends FirebaseMessagingService {
         if ("silent".equals(tone)) return null;
         if ("itachi".equals(tone)) return Uri.parse("android.resource://" + context.getPackageName() + "/" + R.raw.itachi_message);
         if ("naruto".equals(tone)) return Uri.parse("android.resource://" + context.getPackageName() + "/" + R.raw.naruto_call);
-        return call ? Settings.System.DEFAULT_NOTIFICATION_URI : Settings.System.DEFAULT_NOTIFICATION_URI;
+        return call ? Settings.System.DEFAULT_RINGTONE_URI : Settings.System.DEFAULT_NOTIFICATION_URI;
     }
     public static String messageChannel(Context context) { return "circlex_messages_" + selected(context, "notification_ringtone"); }
     public static String callChannel(Context context) { return "circlex_calls_" + selected(context, "call_ringtone"); }
