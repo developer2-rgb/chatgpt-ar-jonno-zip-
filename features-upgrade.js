@@ -64,7 +64,8 @@
     document.documentElement.classList.toggle('cx-ocean-theme',theme==='ocean');
   }
   function addChatMuteControl() {
-    if(!ChatManager?.currentChat || $('cx-chat-mute')) return;
+    if(!ChatManager?.currentChat) return;
+    $('cx-chat-mute')?.remove();
     const head=document.querySelector('.chat-header-actions'); if(!head)return;
     const b=document.createElement('button'); b.id='cx-chat-mute';b.type='button';b.className='icon-btn';
     const id=ChatManager.currentChat.chatId;
