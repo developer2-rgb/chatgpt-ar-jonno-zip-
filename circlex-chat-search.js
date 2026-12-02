@@ -1,6 +1,7 @@
 /* CircleX — in-chat message search (client-side, current loaded history). */
 (() => {
   const $ = (id) => document.getElementById(id);
+  const manager = () => (typeof ChatManager !== "undefined" ? ChatManager : null);
   let activeIndex = -1;
   let results = [];
 
@@ -52,10 +53,10 @@
       count.textContent = "0 results";
       return;
     }
-    const cache = window.ChatManager?.messagesCache || {};
+    const cache = manager()?.messagesCache || {};
     results = Object.entries(cache)
       .map(([id, msg]) => ({ id, ...msg }))
-      .filter(msg => !msg.deletedForEveryone && !msg.deletedFor?.[window.ChatManager?.currentUid])
+      .filter(msg => !msg.deletedForEveryone && !msg.deletedFor?.[manager()?.currentUid])
       .filter(msg => [msg.text, msg.fileName, msg.senderName].some(v => String(v || "").toLocaleLowerCase().includes(query)))
       .sort((a,b) => (b.timestamp || 0) - (a.timestamp || 0));
     count.textContent = results.length + (results.length === 1 ? " result" : " results");
@@ -68,7 +69,7 @@
       item.type = "button";
       item.className = "cx-message-search-result";
       const sender = document.createElement("strong");
-      sender.textContent = msg.senderName || (msg.senderId === window.ChatManager?.currentUid ? "You" : "Member");
+      sender.textContent = msg.senderName || (msg.senderId === manager()?.currentUid ? "You" : "Member");
       const snippet = document.createElement("span");
       snippet.textContent = msg.text || msg.fileName || "Attachment";
       const time = document.createElement("time");
@@ -82,7 +83,7 @@
   function jumpToMessage(id, index) {
     clearHighlights();
     activeIndex = index;
-    const row = document.querySelector('[data-message-id="' + CSS.escape(String(id)) + '"]');
+    const row = [...document.querySelectorAll("#messages-container [data-message-id]")].find(el => el.dataset.messageId === String(id));
     if (!row) {
       showToast("এই মেসেজটি বর্তমানে লোড করা history-তে নেই", "info");
       return;
