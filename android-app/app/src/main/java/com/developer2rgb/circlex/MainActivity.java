@@ -4,16 +4,21 @@ import android.Manifest;
 import android.app.Activity;
 import android.os.Build;
 import android.os.Bundle;
+import android.net.Uri;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.content.pm.PackageManager;
 import androidx.core.app.ActivityCompat;
 import com.google.firebase.messaging.FirebaseMessaging;
 
 public class MainActivity extends Activity {
     private WebView webView;
+    private PermissionRequest pendingWebPermissionRequest;
+    private String[] pendingAndroidPermissions = new String[0];
+    private static final int WEB_MEDIA_PERMISSION_REQUEST = 42;
     private static final String APP_URL = "https://developer2-rgb.github.io/chatgpt-ar-jonno-zip-/";
 
     @Override public void onCreate(Bundle state) {
@@ -34,10 +39,54 @@ public class MainActivity extends Activity {
                 });
             }
         });
-        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override public void onPermissionRequest(PermissionRequest request) {
+                runOnUiThread(() -> handleWebPermissionRequest(request));
+            }
+            @Override public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (pendingWebPermissionRequest == request) pendingWebPermissionRequest = null;
+            }
+        });
         webView.addJavascriptInterface(new NativeBridge(), "CircleXNative");
         setContentView(webView);
         webView.loadUrl(APP_URL);
+    }
+
+    private void handleWebPermissionRequest(PermissionRequest request) {
+        Uri origin = request.getOrigin();
+        if (origin == null || !"developer2-rgb.github.io".equals(origin.getHost())) {
+            request.deny();
+            return;
+        }
+        java.util.ArrayList<String> needed = new java.util.ArrayList<>();
+        for (String resource : request.getResources()) {
+            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)) {
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+                    needed.add(Manifest.permission.RECORD_AUDIO);
+            } else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)) {
+                if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
+                    needed.add(Manifest.permission.CAMERA);
+            }
+        }
+        if (needed.isEmpty()) {
+            request.grant(request.getResources());
+            return;
+        }
+        if (pendingWebPermissionRequest != null) pendingWebPermissionRequest.deny();
+        pendingWebPermissionRequest = request;
+        pendingAndroidPermissions = needed.toArray(new String[0]);
+        ActivityCompat.requestPermissions(this, pendingAndroidPermissions, WEB_MEDIA_PERMISSION_REQUEST);
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != WEB_MEDIA_PERMISSION_REQUEST || pendingWebPermissionRequest == null) return;
+        boolean allGranted = grantResults.length > 0;
+        for (int result : grantResults) allGranted &= result == PackageManager.PERMISSION_GRANTED;
+        PermissionRequest request = pendingWebPermissionRequest;
+        pendingWebPermissionRequest = null;
+        pendingAndroidPermissions = new String[0];
+        if (allGranted) request.grant(request.getResources()); else request.deny();
     }
 
     public class NativeBridge {
