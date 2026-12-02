@@ -1212,3 +1212,7 @@ html.cx-platinum-user .cx-saved-icon{background:linear-gradient(135deg,#eef2f7,#
   border-radius: 10px;
   background: var(--bg-surface, rgba(127,127,127,.08));
 }
+
+/* Fallback colours for browsers without CSS color-mix support */
+*::-webkit-scrollbar-thumb { background: rgba(120, 132, 150, .42); }
+*::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, .72); }
