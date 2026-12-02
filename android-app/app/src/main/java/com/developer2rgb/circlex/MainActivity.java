@@ -122,6 +122,15 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean hasOverlayPermission() {
             return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(MainActivity.this);
         }
+        @JavascriptInterface public void setRingtonePreferences(String callTone, String notificationTone) {
+            runOnUiThread(() -> {
+                String call = ("naruto".equals(callTone) || "itachi".equals(callTone) || "silent".equals(callTone)) ? callTone : "default";
+                String notification = ("naruto".equals(notificationTone) || "itachi".equals(notificationTone) || "silent".equals(notificationTone)) ? notificationTone : "default";
+                getSharedPreferences("circlex_settings", MODE_PRIVATE).edit()
+                    .putString("call_ringtone", call).putString("notification_ringtone", notification).apply();
+                CircleXFirebaseMessagingService.createChannels(MainActivity.this);
+            });
+        }
         @JavascriptInterface public void refreshPushToken() {
             FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> runOnUiThread(() -> {
                 if (webView != null) webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('circlex-native-fcm-token',{detail:"+org.json.JSONObject.quote(token)+"}));", null);
