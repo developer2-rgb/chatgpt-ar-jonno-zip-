@@ -55,7 +55,7 @@
     $('cx-language').onchange=e=>{localStorage.setItem('cx_language',e.target.value);document.documentElement.lang=e.target.value;showToast(e.target.value==='bn'?'ভাষা বাংলা নির্বাচন করা হয়েছে':'Language set to English','success');};
     $('cx-theme').onchange=e=>applyTheme(e.target.value);
     $('cx-enable-notifications').onclick=async()=>{if(!('Notification'in window))return showToast('এই browser notification support করে না','error');const p=await Notification.requestPermission();showToast(p==='granted'?'Notification চালু হয়েছে':'Notification permission পাওয়া যায়নি',p==='granted'?'success':'error');};
-    $('cx-clear-local').onclick=()=>{const chat=ChatManager?.currentChat;if(!chat||!ChatManager.currentUid)return showToast('আগে একটি chat খুলুন','error');if(!confirm('এই chat-এর সব message শুধু আপনার view থেকে মুছবেন? অন্যদের কাছে থাকবে।'))return;const ids=Object.keys(ChatManager.messagesCache||{});try{const updates={};ids.forEach(id=>updates['messages/'+chat.chatId+'/'+id+'/deletedFor/'+ChatManager.currentUid]=true);if(ids.length)await db.ref().update(updates);showToast('এই chat-এর message শুধু আপনার জন্য মুছে ফেলা হয়েছে','success');}catch(e){showToast('Delete করা যায়নি: '+e.message,'error');}};
+    $('cx-clear-local').onclick=async()=>{const chat=ChatManager?.currentChat;if(!chat||!ChatManager.currentUid)return showToast('আগে একটি chat খুলুন','error');if(!confirm('এই chat-এর সব message শুধু আপনার view থেকে মুছবেন? অন্যদের কাছে থাকবে।'))return;const ids=Object.keys(ChatManager.messagesCache||{});try{const updates={};ids.forEach(id=>updates['messages/'+chat.chatId+'/'+id+'/deletedFor/'+ChatManager.currentUid]=true);if(ids.length)await db.ref().update(updates);showToast('এই chat-এর message শুধু আপনার জন্য মুছে ফেলা হয়েছে','success');}catch(e){showToast('Delete করা যায়নি: '+e.message,'error');}};
   }
   function applyTheme(theme) {
     localStorage.setItem('cx_theme',theme);
@@ -109,11 +109,11 @@
     $('cx-admin-review').onchange=async e=>{await db.ref('groups/'+chat.chatId+'/requireAdminApproval').set(e.target.checked);};
     $('cx-add-member-btn').onclick=async()=>{
       const email=$('cx-member-email').value.trim().toLowerCase();if(!email)return showToast('Email লিখুন','error');
+      if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return showToast('সঠিক email লিখুন','error');
       const found=Object.entries(ChatListManager.usersMap||{}).find(([,u])=>(u?.email||'').toLowerCase()===email);
       if(!found)return showToast('এই email-এর CircleX account পাওয়া যায়নি','error');
-      const [memberUid]=found;if(grp.members?.[memberUid])return showToast('তিনি ইতিমধ্যে member','info');
-      try{const updates={};updates['groups/'+chat.chatId+'/members/'+memberUid]='member';updates['userChats/'+memberUid+'/'+chat.chatId]={type:'group',title:grp.name||'Group',lastMessage:'আপনাকে group-এ add করা হয়েছে',lastTime:Date.now(),unread:0};await db.ref().update(updates);showToast('Member add হয়েছে','success');$('cx-member-email').value='';}
-      catch(e){showToast('Member add করা যায়নি: '+e.message,'error');}
+      const [memberUid,memberProfile]=found;if(memberUid===uid())return showToast('নিজেকে group-এ add করা যাবে না','error');if(grp.members?.[memberUid])return showToast('তিনি ইতিমধ্যে member','info');
+      try{const groupSnap=await db.ref('groups/'+chat.chatId).once('value');const currentGroup=groupSnap.val()||grp;if(!currentGroup.members||!currentGroup.members[uid()])throw new Error('আপনি এই group-এর member নন');if(!['admin','owner'].includes(currentGroup.members[uid()])&&currentGroup.createdBy!==uid())throw new Error('শুধু group admin member add করতে পারবেন');const updates={};updates['groups/'+chat.chatId+'/members/'+memberUid]='member';updates['userChats/'+memberUid+'/'+chat.chatId]={type:'group',title:currentGroup.name||'Group',lastMessage:'আপনাকে group-এ add করা হয়েছে',lastTime:Date.now(),unread:0};updates['userChats/'+uid()+'/'+chat.chatId+'/lastTime']=Date.now();await db.ref().update(updates);showToast((memberProfile.name||email)+' group-এ add হয়েছে','success');$('cx-member-email').value='';}
     };
     $('cx-copy-group-link').onclick=async()=>{
       try{let code=grp.inviteCode;if(!code){code=db.ref('groupInvites').push().key;await db.ref('groups/'+chat.chatId+'/inviteCode').set(code);}
