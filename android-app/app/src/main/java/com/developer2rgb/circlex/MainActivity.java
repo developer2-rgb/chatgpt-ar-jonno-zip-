@@ -8,7 +8,6 @@ import android.net.Uri;
 import android.app.Activity;
 import android.os.Build;
 import android.os.Bundle;
-import android.net.Uri;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
