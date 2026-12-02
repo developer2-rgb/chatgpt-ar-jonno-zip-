@@ -1,5 +1,34 @@
 // js/chat.js — Real-Time Messaging, Voice Notes, Long-Press Menu & Delete Choices
 
+// Render plain message text as safe clickable URLs. External links open a new tab;
+// CircleX group invite URLs are intercepted by the in-app group preview.
+function linkifyMessageText(value) {
+  const text = String(value || "");
+  const urlPattern = /https?:\/\/[^\s<>"']+/gi;
+  let output = "", last = 0, match;
+  while ((match = urlPattern.exec(text))) {
+    const raw = match[0];
+    const trailing = raw.match(/[),.!?;:]+$/)?.[0] || "";
+    const urlText = trailing ? raw.slice(0, -trailing.length) : raw;
+    let safeUrl = "";
+    try {
+      const parsed = new URL(urlText);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") safeUrl = parsed.href;
+    } catch {}
+    output += escapeHTML(text.slice(last, match.index));
+    if (safeUrl) {
+      output += '<a class="cx-message-link" href="' + escapeHTML(safeUrl) + '" target="_blank" rel="noopener noreferrer">' + escapeHTML(urlText) + '</a>';
+    } else {
+      output += escapeHTML(urlText);
+    }
+    output += escapeHTML(trailing);
+    last = match.index + raw.length;
+  }
+  output += escapeHTML(text.slice(last));
+  return output;
+}
+
+
 const ChatManager = {
   currentUid: null,
   currentChat: null,
@@ -95,7 +124,7 @@ const ChatManager = {
     }
   },
 
-  openDirectChat(chatId, peer) {
+  async openDirectChat(chatId, peer) {
     this.cleanupListeners();
     this.clearActionPreview();
     this.messagesCache = {};
@@ -111,6 +140,13 @@ const ChatManager = {
     document.getElementById("active-chat-container")?.classList.remove("hidden");
 
     this.refreshHeaderPresence();
+    // Establish both participants' direct-chat membership before subscribing to messages.
+    const directSummaryUpdates = {};
+    directSummaryUpdates[`userChats/${this.currentUid}/${chatId}/type`] = "direct";
+    directSummaryUpdates[`userChats/${this.currentUid}/${chatId}/peerId`] = peer.uid;
+    directSummaryUpdates[`userChats/${peer.uid}/${chatId}/type`] = "direct";
+    directSummaryUpdates[`userChats/${peer.uid}/${chatId}/peerId`] = this.currentUid;
+    await db.ref().update(directSummaryUpdates).catch(() => {});
     this.subscribeMessages(chatId);
     this.subscribeTyping(chatId);
     this.markUnreadCleared(chatId);
@@ -220,6 +256,7 @@ const ChatManager = {
 
   broadcastTyping() {
     if (!this.currentChat || !this.currentUid) return;
+    if (this.currentChat.type === "group" && !(ChatListManager?.groupsMap?.[this.currentChat.chatId]?.members?.[this.currentUid] || this.currentChat.rawGroup?.members?.[this.currentUid])) return;
     const ref = db.ref(`typing/${this.currentChat.chatId}/${this.currentUid}`);
     ref.set({
       typing: true,
@@ -280,7 +317,7 @@ const ChatManager = {
           bodyHtml += `<a href="${msg.mediaUrl}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;display:block;margin-bottom:6px;font-size:0.84rem;">📎 ${escapeHTML(msg.fileName || "Attachment")}</a>`;
         }
         if (msg.text) {
-          bodyHtml += `<p class="message-text">${escapeHTML(msg.text)}</p>`;
+          bodyHtml += `<p class="message-text">${linkifyMessageText(msg.text)}</p>`;
         }
       }
 
@@ -577,6 +614,7 @@ const ChatManager = {
 
   async sendMessage() {
     if (!this.currentChat || !this.currentUid) return;
+    if (this.currentChat.type === "group" && !(ChatListManager?.groupsMap?.[this.currentChat.chatId]?.members?.[this.currentUid] || this.currentChat.rawGroup?.members?.[this.currentUid])) { showToast("Group member না হলে message পাঠানো যাবে না", "error"); return; }
     const input = document.getElementById("message-input");
     const text = (input?.value || "").trim();
     const file = typeof MediaManager !== "undefined" ? MediaManager.selectedFile : null;
@@ -643,6 +681,7 @@ const ChatManager = {
 
   async sendVoiceMessage(audioUrl, fileName) {
     if (!this.currentChat || !this.currentUid || !audioUrl) return;
+    if (this.currentChat.type === "group" && !(ChatListManager?.groupsMap?.[this.currentChat.chatId]?.members?.[this.currentUid] || this.currentChat.rawGroup?.members?.[this.currentUid])) { showToast("Group member না হলে voice message পাঠানো যাবে না", "error"); return; }
     const chatId = this.currentChat.chatId;
     const now = firebase.database.ServerValue.TIMESTAMP;
     const msgId = db.ref(`messages/${chatId}`).push().key;
