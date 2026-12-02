@@ -214,8 +214,27 @@
     try { if (document.fullscreenElement === el) await document.exitFullscreen(); else await el.requestFullscreen(); } catch (_) { showToast("Screen fullscreen চালু করা যায়নি", "error"); }
   }
 
+  async function requestCallMedia(video) {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error("এই WebView-তে Microphone/Camera সমর্থিত নয়। Android permission Settings থেকে চালু করুন।");
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: !!video
+      });
+    } catch (error) {
+      const reason = error?.name === "NotAllowedError" || error?.name === "PermissionDeniedError"
+        ? "Microphone/Camera permission দেওয়া হয়নি। App permissions থেকে অনুমতি দিন।"
+        : error?.name === "NotFoundError" ? "এই ডিভাইসে প্রয়োজনীয় Microphone/Camera পাওয়া যায়নি।"
+        : "Microphone/Camera চালু হয়নি: " + (error?.message || error?.name || "unknown error");
+      throw new Error(reason);
+    }
+    stream.getTracks().forEach(track => track.stop());
+  }
+
   async function connectRoom(roomName, video, attemptId = null) {
     if (!window.LivekitClient?.Room) throw new Error("Call SDK load হয়নি; পেজ reload করে চেষ্টা করুন");
+    await requestCallMedia(video);
     const credentials = await getRoomToken(roomName);
     if (attemptId !== null && attemptId !== callAttempt) return;
     room = new LivekitClient.Room({ adaptiveStream: true, dynacast: true });
@@ -243,7 +262,14 @@
           $("cx-remote-media").appendChild(tile);
         }
       } else if (track.kind === LivekitClient.Track.Kind.Audio) {
+        el.autoplay = true;
+        el.setAttribute("playsinline", "");
+        el.muted = false;
         $("cx-remote-audio").appendChild(el);
+        const playRemote = () => el.play?.().catch(() => {
+          $("cx-call-status").textContent = "অন্য পক্ষের অডিও চালু করতে স্ক্রিনে একবার ট্যাপ করুন";
+        });
+        playRemote();
       }
       $("cx-call-status").textContent = isScreenShareTrack(track) ? "Already sharing a screen" : participant.identity + " connected";
     });
@@ -276,7 +302,9 @@
     room.on(LivekitClient.RoomEvent.Disconnected, () => { if (room) { finalizeCallLog("completed"); room = null; hideCall(); } });
     await room.connect(credentials.url, credentials.token);
     if (attemptId !== null && attemptId !== callAttempt) { const cancelledRoom = room; room = null; await cancelledRoom.disconnect(); return; }
-    await room.localParticipant.setMicrophoneEnabled(true);
+    await room.localParticipant.setMicrophoneEnabled(true, {
+      echoCancellation: true, noiseSuppression: true, autoGainControl: true
+    });
     callStartedAt = Date.now();
     if (activeCallMeta) activeCallMeta.startedAt = callStartedAt;
     callOutcome = "completed";
