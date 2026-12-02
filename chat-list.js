@@ -28,6 +28,7 @@ const ChatListManager = {
   themeIndex: 0,
   _ctxBound: false,
   _threeDotBound: false,
+  messageSoundRefs: {},
 
   init(uid) {
     this.currentUid = uid;
@@ -555,7 +556,40 @@ const ChatListManager = {
   listenMyChatSummaries() {
     db.ref(`userChats/${this.currentUid}`).on("value", (snap) => {
       this.userChatsMeta = snap.val() || {};
+      this.syncMessageSoundListeners();
       this.renderChatsList();
+    });
+  },
+
+  syncMessageSoundListeners() {
+    const wanted = new Set(Object.entries(this.userChatsMeta || {})
+      .filter(([chatId, meta]) => meta && !meta.isSavedMessages && !String(chatId).startsWith("saved_"))
+      .map(([chatId]) => chatId));
+    Object.entries(this.messageSoundRefs || {}).forEach(([chatId, entry]) => {
+      if (wanted.has(chatId)) return;
+      entry.query.off("child_added", entry.handler);
+      delete this.messageSoundRefs[chatId];
+    });
+    wanted.forEach(chatId => {
+      if (this.messageSoundRefs[chatId]) return;
+      const query = db.ref("messages/" + chatId).limitToLast(1);
+      query.once("value").then(initial => {
+        if (!this.userChatsMeta?.[chatId] || this.messageSoundRefs[chatId]) return;
+        const baseline = new Set(Object.keys(initial.val() || {}));
+        const handler = snap => {
+          if (baseline.has(snap.key)) { baseline.delete(snap.key); return; }
+          const msg = snap.val();
+          if (!msg || msg.type === "call" || msg.senderId === this.currentUid) return;
+          try {
+            const audio = new Audio("Itachi%20Mangekyou%20Sharingan%20Sound%20Effect%20%5BgXfLHWTP8fM%5D.mp3");
+            audio.volume = 0.7;
+            const playing = audio.play();
+            if (playing?.catch) playing.catch(() => {});
+          } catch (_) {}
+        };
+        this.messageSoundRefs[chatId] = { query, handler };
+        query.on("child_added", handler);
+      }).catch(() => {});
     });
   },
 

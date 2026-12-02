@@ -1364,3 +1364,8 @@ html.cx-platinum-user .cx-saved-icon{background:linear-gradient(135deg,#eef2f7,#
 .cx-call-top:active { cursor:grabbing; }
 .cx-window-actions { position:relative; z-index:10; }
 .cx-call-top .cx-window-actions button { touch-action:manipulation; }
+
+
+/* CircleX call history cards and participant list */
+.cx-call-log-card{display:flex;flex-direction:column;gap:4px;min-width:180px;padding:10px 12px;border:1px solid var(--border-subtle);border-radius:12px;background:var(--bg-surface);color:var(--text-primary)}
+.cx-call-log-card strong{font-size:.88rem}.cx-call-log-card span{font-size:.76rem;color:var(--text-secondary)}.cx-call-log-card small{font-size:.72rem;color:var(--text-muted);line-height:1.45;overflow-wrap:anywhere}

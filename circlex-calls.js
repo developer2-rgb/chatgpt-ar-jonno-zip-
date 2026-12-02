@@ -169,7 +169,11 @@
   function callLogRef() { return activeCallMeta?.chatId && activeCallMeta?.callId ? db.ref("messages/" + activeCallMeta.chatId + "/call_" + activeCallMeta.callId) : null; }
   async function ensureCallLog() {
     const ref = callLogRef(); if (!ref || !activeCallMeta) return;
-    await ref.update({ type:"call", callId:activeCallMeta.callId, chatId:activeCallMeta.chatId, callerUid:activeCallMeta.callerUid || "", callerName:activeCallMeta.callerName || "CircleX Member", callType:activeCallMeta.type || "audio", timestamp:Number(activeCallMeta.createdAt || Date.now()), status:"ongoing" });
+    await ref.transaction(current => current || {
+      type:"call", callId:activeCallMeta.callId, chatId:activeCallMeta.chatId,
+      callerUid:activeCallMeta.callerUid || "", callerName:activeCallMeta.callerName || "CircleX Member",
+      callType:activeCallMeta.type || "audio", timestamp:Number(activeCallMeta.createdAt || Date.now()), status:"ongoing"
+    });
   }
   async function persistCallParticipant(uid, name, joinedAt, leftAt) {
     const ref = callLogRef(); if (!ref || !uid) return;
@@ -300,6 +304,7 @@
     const attemptId = ++callAttempt;
     const chat = currentChat(), uid = currentUid();
     if (!chat || !uid) return showToast("আগে একটি chat খুলুন", "error");
+    if (isSavedChat(chat)) return showToast("Saved Messages-এ call করা যাবে না", "info");
     if (room) return showToast("একটি call ইতিমধ্যে চলছে", "info");
     const callId = makeCallId();
     const call = { callId, chatId: chat.chatId, roomName: chat.chatId, callerUid: uid,
