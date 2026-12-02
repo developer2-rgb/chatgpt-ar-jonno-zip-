@@ -71,7 +71,7 @@
     "messages": {
       "$chatId": {
         ".read": "auth != null && (root.child('groups').child($chatId).child('members').child(auth.uid).exists() || root.child('userChats').child(auth.uid).child($chatId).exists())",
-        ".write": "auth != null && ((root.child('groups').child($chatId).child('members').child(auth.uid).exists()) || (root.child('userChats').child(auth.uid).child($chatId).exists() && !root.child('blockedDirectChats').child($chatId).child('blockedBy').exists()))"
+        ".write": "auth != null && ((root.child('groups').child($chatId).child('members').child(auth.uid).exists() && !root.child('blockedGroups').child(auth.uid).child($chatId).exists()) || (root.child('userChats').child(auth.uid).child($chatId).exists() && !root.child('blockedDirectChats').child($chatId).child('blockedBy').exists()))"
       }
     },
     "typing": {
