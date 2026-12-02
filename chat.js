@@ -1,5 +1,34 @@
 // js/chat.js — Real-Time Messaging, Voice Notes, Long-Press Menu & Delete Choices
 
+// Render plain message text as safe clickable URLs. External links open a new tab;
+// CircleX group invite URLs are intercepted by the in-app group preview.
+function linkifyMessageText(value) {
+  const text = String(value || "");
+  const urlPattern = /https?:\/\/[^\s<>"']+/gi;
+  let output = "", last = 0, match;
+  while ((match = urlPattern.exec(text))) {
+    const raw = match[0];
+    const trailing = raw.match(/[),.!?;:]+$/)?.[0] || "";
+    const urlText = trailing ? raw.slice(0, -trailing.length) : raw;
+    let safeUrl = "";
+    try {
+      const parsed = new URL(urlText);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") safeUrl = parsed.href;
+    } catch {}
+    output += escapeHTML(text.slice(last, match.index));
+    if (safeUrl) {
+      output += '<a class="cx-message-link" href="' + escapeHTML(safeUrl) + '" target="_blank" rel="noopener noreferrer">' + escapeHTML(urlText) + '</a>';
+    } else {
+      output += escapeHTML(urlText);
+    }
+    output += escapeHTML(trailing);
+    last = match.index + raw.length;
+  }
+  output += escapeHTML(text.slice(last));
+  return output;
+}
+
+
 const ChatManager = {
   currentUid: null,
   currentChat: null,
@@ -280,7 +309,7 @@ const ChatManager = {
           bodyHtml += `<a href="${msg.mediaUrl}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;display:block;margin-bottom:6px;font-size:0.84rem;">📎 ${escapeHTML(msg.fileName || "Attachment")}</a>`;
         }
         if (msg.text) {
-          bodyHtml += `<p class="message-text">${escapeHTML(msg.text)}</p>`;
+          bodyHtml += `<p class="message-text">${linkifyMessageText(msg.text)}</p>`;
         }
       }
 
