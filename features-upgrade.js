@@ -109,11 +109,11 @@
     $('cx-admin-review').onchange=async e=>{await db.ref('groups/'+chat.chatId+'/requireAdminApproval').set(e.target.checked);};
     $('cx-add-member-btn').onclick=async()=>{
       const email=$('cx-member-email').value.trim().toLowerCase();if(!email)return showToast('Email লিখুন','error');
-      if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return showToast('সঠিক email লিখুন','error');
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return showToast('সঠিক email লিখুন','error');
       const found=Object.entries(ChatListManager.usersMap||{}).find(([,u])=>(u?.email||'').toLowerCase()===email);
       if(!found)return showToast('এই email-এর CircleX account পাওয়া যায়নি','error');
       const [memberUid,memberProfile]=found;if(memberUid===uid())return showToast('নিজেকে group-এ add করা যাবে না','error');if(grp.members?.[memberUid])return showToast('তিনি ইতিমধ্যে member','info');
-      try{const groupSnap=await db.ref('groups/'+chat.chatId).once('value');const currentGroup=groupSnap.val()||grp;if(!currentGroup.members||!currentGroup.members[uid()])throw new Error('আপনি এই group-এর member নন');if(!['admin','owner'].includes(currentGroup.members[uid()])&&currentGroup.createdBy!==uid())throw new Error('শুধু group admin member add করতে পারবেন');const updates={};updates['groups/'+chat.chatId+'/members/'+memberUid]='member';updates['userChats/'+memberUid+'/'+chat.chatId]={type:'group',title:currentGroup.name||'Group',lastMessage:'আপনাকে group-এ add করা হয়েছে',lastTime:Date.now(),unread:0};updates['userChats/'+uid()+'/'+chat.chatId+'/lastTime']=Date.now();await db.ref().update(updates);showToast((memberProfile.name||email)+' group-এ add হয়েছে','success');$('cx-member-email').value='';}
+      try{const groupSnap=await db.ref('groups/'+chat.chatId).once('value');const currentGroup=groupSnap.val()||grp;if(!currentGroup.members||!currentGroup.members[uid()])throw new Error('আপনি এই group-এর member নন');if(!['admin','owner'].includes(currentGroup.members[uid()])&&currentGroup.createdBy!==uid())throw new Error('শুধু group admin member add করতে পারবেন');const updates={};updates['groups/'+chat.chatId+'/members/'+memberUid]='member';updates['userChats/'+memberUid+'/'+chat.chatId]={type:'group',title:currentGroup.name||'Group',lastMessage:'আপনাকে group-এ add করা হয়েছে',lastTime:Date.now(),unread:0};updates['userChats/'+uid()+'/'+chat.chatId+'/lastTime']=Date.now();await db.ref().update(updates);showToast((memberProfile.name||email)+' group-এ add হয়েছে','success');$('cx-member-email').value='';}catch(e){showToast('Member add করা যায়নি: '+e.message,'error');}
     };
     const requestHost=$('cx-group-join-requests');
     const renderRequests=async()=>{
@@ -144,7 +144,7 @@
   }
   function initInviteLinkHandler() {
     const code=new URLSearchParams(location.search).get('joinGroup');if(!code||!uid())return;
-    db.ref('groups').orderByChild('inviteCode').equalTo(code).once('value').then(s=>{
+    db.ref('groups').orderByChild('inviteCode').equalTo(code).once('value').then(async s=>{
       const entry=Object.entries(s.val()||{})[0];if(!entry)return showToast('Invite link সঠিক নয়','error');
       const [groupId,g]=entry;if(g.members?.[uid()])return;
       if(g.requireAdminApproval){db.ref('groupJoinRequests/'+groupId+'/'+uid()).set({uid:uid(),email:auth.currentUser.email||'',createdAt:Date.now(),status:'pending'}).then(()=>showToast('Join request admin-এর কাছে পাঠানো হয়েছে','success')).catch(()=>showToast('Request পাঠানো যায়নি; database rules update দরকার','error'));}
