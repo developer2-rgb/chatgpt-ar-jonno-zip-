@@ -126,6 +126,12 @@
           ".validate": "newData.hasChildren(['reportedUid','reportedBy','timestamp'])"
         }
       }
+    },
+    "hiddenContacts": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
     }
   }
 }
