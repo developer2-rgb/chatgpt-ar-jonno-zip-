@@ -1,8 +1,10 @@
 /* CircleX audio/video calling powered by the CircleX LiveKit token service. */
 (() => {
   const TOKEN_ENDPOINT = "https://circlex-livekit-server.onrender.com/token";
+  const CALL_RINGTONE_URL = "Naruto%20Main%20Theme%20%5BKtDPqNo7fio%5D.mp3";
   const $ = id => document.getElementById(id);
-  let room = null, activeInvite = null, incomingInvite = null, ringtoneTimer = null, audioContext = null, callAttempt = 0;
+  let room = null, activeInvite = null, incomingInvite = null, ringtoneAudio = null, callAttempt = 0;
+  let activeCallMeta = null, callOutcome = "completed";
   let micEnabled = true, cameraEnabled = false, screenShareEnabled = false, callStartedAt = 0;
 
   function ensureUI() {
@@ -18,6 +20,23 @@
     modal.id = "cx-call-modal"; modal.className = "cx-call-modal hidden";
     modal.innerHTML = '<div class="cx-call-card"><div class="cx-call-top"><div class="cx-call-heading"><strong id="cx-call-title">CircleX Call</strong><span id="cx-call-status">Connecting…</span></div><div class="cx-window-actions"><button type="button" id="cx-call-minimize" title="Minimize">—</button><button type="button" id="cx-call-maximize" title="Maximize">□</button><button type="button" id="cx-call-fullscreen" title="Full screen">⛶</button></div></div><div id="cx-screen-stage" class="cx-screen-stage hidden"><div class="cx-screen-stage-head"><strong id="cx-screen-stage-label">Screen sharing</strong><button type="button" id="cx-screen-stage-fullscreen">Full screen</button></div><div id="cx-screen-stage-content"></div></div><div id="cx-call-media" class="cx-call-media"><div class="cx-local-tile"><video id="cx-local-video" autoplay playsinline muted></video><span>You</span></div><div id="cx-remote-media"></div><div id="cx-remote-audio"></div></div><div id="cx-incoming-actions" class="cx-call-actions hidden"><button type="button" id="cx-call-accept" class="cx-call-accept">Accept</button><button type="button" id="cx-call-reject" class="cx-call-reject">Decline</button></div><div id="cx-outgoing-actions" class="cx-call-actions hidden"><button type="button" id="cx-call-cancel" class="cx-call-reject">Cancel call</button></div><div id="cx-active-actions" class="cx-call-actions hidden"><button type="button" id="cx-toggle-mic">Mute</button><button type="button" id="cx-toggle-camera">Camera off</button><button type="button" id="cx-share-screen">Share screen</button><button type="button" id="cx-stop-screen-share" class="hidden">Stop sharing</button><button type="button" id="cx-hangup" class="cx-call-reject">End call</button></div></div>';
     document.body.appendChild(modal);
+    syncCallButtons();
+    const headerObserver = new MutationObserver(syncCallButtons);
+    const headerActions = document.querySelector(".chat-header-actions");
+    if (headerActions) headerObserver.observe(headerActions, { childList: true, subtree: true });
+    if (typeof ChatManager !== "undefined") {
+      ["openDirectChat", "openGroupChat"].forEach(method => {
+        const original = ChatManager[method];
+        if (typeof original !== "function" || original._cxCallWrapped) return;
+        const wrapped = function(...args) {
+          const result = original.apply(this, args);
+          Promise.resolve(result).finally(() => setTimeout(syncCallButtons, 0));
+          return result;
+        };
+        wrapped._cxCallWrapped = true;
+        ChatManager[method] = wrapped;
+      });
+    }
     // Drag the call window by its title area; resize from any edge/corner.
     const card = modal.querySelector(".cx-call-card");
     const heading = modal.querySelector(".cx-call-heading");
@@ -137,31 +156,31 @@
   }
   function startRingtone() {
     stopRingtone();
-    try {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return;
-      audioContext = new Ctx();
-      const beep = () => {
-        if (!audioContext || audioContext.state === "closed") return;
-        const osc = audioContext.createOscillator(), gain = audioContext.createGain();
-        osc.type = "sine"; osc.frequency.value = 740;
-        gain.gain.setValueAtTime(0.0001, audioContext.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.12, audioContext.currentTime + 0.03);
-        gain.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.32);
-        osc.connect(gain); gain.connect(audioContext.destination); osc.start(); osc.stop(audioContext.currentTime + 0.34);
-      };
-      beep(); ringtoneTimer = setInterval(beep, 850);
-    } catch (_) {}
+    try { ringtoneAudio = new Audio(CALL_RINGTONE_URL); ringtoneAudio.loop = true; ringtoneAudio.volume = 0.85; const play = ringtoneAudio.play(); if (play?.catch) play.catch(() => {}); } catch (_) {}
   }
   function stopRingtone() {
-    if (ringtoneTimer) clearInterval(ringtoneTimer);
-    ringtoneTimer = null;
-    if (audioContext && audioContext.state !== "closed") audioContext.close().catch(() => {});
-    audioContext = null;
+    if (ringtoneAudio) { ringtoneAudio.pause(); ringtoneAudio.currentTime = 0; ringtoneAudio = null; }
   }
   function currentChat() { return typeof ChatManager !== "undefined" ? ChatManager.currentChat : null; }
   function currentUid() { return auth?.currentUser?.uid || ""; }
   function makeCallId() { return db.ref("callInvites").push().key; }
+  function isSavedChat(chat) { return !!chat && (chat.isSavedMessages === true || String(chat.chatId || "").startsWith("saved_") || (chat.type === "direct" && chat.peerUid === currentUid())); }
+  function syncCallButtons() { const hidden = isSavedChat(currentChat()); ["cx-audio-call", "cx-video-call"].forEach(id => { const el = $(id); if (el) el.style.display = hidden ? "none" : ""; }); }
+  function callLogRef() { return activeCallMeta?.chatId && activeCallMeta?.callId ? db.ref("messages/" + activeCallMeta.chatId + "/call_" + activeCallMeta.callId) : null; }
+  async function ensureCallLog() {
+    const ref = callLogRef(); if (!ref || !activeCallMeta) return;
+    await ref.update({ type:"call", callId:activeCallMeta.callId, chatId:activeCallMeta.chatId, callerUid:activeCallMeta.callerUid || "", callerName:activeCallMeta.callerName || "CircleX Member", callType:activeCallMeta.type || "audio", timestamp:Number(activeCallMeta.createdAt || Date.now()), status:"ongoing" });
+  }
+  async function persistCallParticipant(uid, name, joinedAt, leftAt) {
+    const ref = callLogRef(); if (!ref || !uid) return;
+    try { await ensureCallLog(); const value = { name:name || ChatListManager?.usersMap?.[uid]?.name || uid }; if (joinedAt) value.joinedAt = joinedAt; if (leftAt) value.leftAt = leftAt; await ref.child("participants/" + uid).update(value); } catch (_) {}
+  }
+  async function finalizeCallLog(status) {
+    const ref = callLogRef(); if (!ref || !activeCallMeta || activeCallMeta.finalized) return;
+    activeCallMeta.finalized = true;
+    const endedAt = Date.now(), startedAt = Number(activeCallMeta.startedAt || callStartedAt || 0);
+    try { await ensureCallLog(); await ref.update({ status:status || "completed", endedAt, durationMs:startedAt ? Math.max(0, endedAt - startedAt) : 0 }); } catch (_) {}
+  }
 
   async function getRoomToken(roomName) {
     const user = auth.currentUser;
@@ -243,17 +262,22 @@
         $("cx-call-status").textContent = "Connected";
       }
     });
-    room.on(LivekitClient.RoomEvent.ParticipantConnected, p => { $("cx-call-status").textContent = p.identity + " connected"; });
-    room.on(LivekitClient.RoomEvent.ParticipantDisconnected, p => {
+    room.on(LivekitClient.RoomEvent.ParticipantConnected, p => { $("cx-call-status").textContent = p.identity + " connected"; persistCallParticipant(p.identity, p.name || ChatListManager?.usersMap?.[p.identity]?.name || p.identity, Date.now()); });
+    room.on(LivekitClient.RoomEvent.ParticipantDisconnected, p => { persistCallParticipant(p.identity, p.name || ChatListManager?.usersMap?.[p.identity]?.name || p.identity, 0, Date.now());
       $("cx-remote-media").querySelectorAll(".cx-remote-tile").forEach(tile => {
         if (tile.textContent.includes(p.identity)) tile.remove();
       });
       $("cx-call-status").textContent = "Connected";
     });
-    room.on(LivekitClient.RoomEvent.Disconnected, () => { if (room) { room = null; hideCall(); } });
+    room.on(LivekitClient.RoomEvent.Disconnected, () => { if (room) { finalizeCallLog("completed"); room = null; hideCall(); } });
     await room.connect(credentials.url, credentials.token);
     if (attemptId !== null && attemptId !== callAttempt) { const cancelledRoom = room; room = null; await cancelledRoom.disconnect(); return; }
     await room.localParticipant.setMicrophoneEnabled(true);
+    callStartedAt = Date.now();
+    if (activeCallMeta) activeCallMeta.startedAt = callStartedAt;
+    callOutcome = "completed";
+    await persistCallParticipant(room.localParticipant.identity || currentUid(), AuthManager.currentProfile?.name || "You", callStartedAt);
+    room.remoteParticipants?.forEach(p => persistCallParticipant(p.identity, p.name || ChatListManager?.usersMap?.[p.identity]?.name || p.identity, Date.now()));
     await room.localParticipant.setCameraEnabled(!!video);
     micEnabled = true; cameraEnabled = !!video;
     if (video) {
@@ -269,7 +293,6 @@
     $("cx-active-actions").classList.remove("hidden");
     $("cx-toggle-mic").textContent = "Mute";
     $("cx-toggle-camera").textContent = video ? "Camera off" : "Camera on";
-    callStartedAt = Date.now();
     $("cx-call-status").textContent = "Connected";
   }
 
@@ -288,6 +311,8 @@
     if (!recipients.length) return showToast("এই chat-এ অন্য member নেই", "error");
     try {
       activeInvite = { callId, recipients, chatId: chat.chatId };
+      activeCallMeta = { ...call, chatTitle: chat.title || "Chat", startedAt: 0, finalized: false };
+      callOutcome = "cancelled";
       showCall(video ? "Video call" : "Voice call", "Calling…");
       $("cx-incoming-actions").classList.add("hidden");
       $("cx-active-actions").classList.add("hidden");
@@ -311,6 +336,8 @@
       const invite = snap.val();
       if (!invite || invite.status !== "ringing" || Date.now() - Number(invite.createdAt || 0) > 120000 || room) return;
       incomingInvite = { ...invite, key: snap.key };
+      activeCallMeta = { ...invite, chatTitle: ChatListManager?.groupsMap?.[invite.chatId]?.name || ChatListManager?.usersMap?.[invite.callerUid]?.name || "Chat", startedAt: 0, finalized: false };
+      callOutcome = "completed";
       $("cx-incoming-actions").classList.remove("hidden");
       $("cx-active-actions").classList.add("hidden");
       showCall((invite.type === "video" ? "Incoming video call" : "Incoming voice call") + " — " + (invite.callerName || "Member"), "Incoming call…");
@@ -324,6 +351,8 @@
   async function acceptIncoming() {
     if (!incomingInvite) return;
     const invite = incomingInvite;
+    activeCallMeta = { ...invite, chatTitle: ChatListManager?.groupsMap?.[invite.chatId]?.name || ChatListManager?.usersMap?.[invite.callerUid]?.name || "Chat", startedAt: 0, finalized: false };
+    callOutcome = "completed";
     stopRingtone();
     try {
       await db.ref("callInvites/" + currentUid() + "/" + invite.key).remove();
@@ -333,6 +362,7 @@
   }
   async function cancelOutgoingCall() {
     if (!activeInvite) return;
+    callOutcome = "cancelled";
     callAttempt++;
     await hangup();
     showToast("Call cancelled", "info");
@@ -340,8 +370,8 @@
 
   async function rejectIncoming() {
     stopRingtone();
-    if (incomingInvite) await db.ref("callInvites/" + currentUid() + "/" + incomingInvite.key).remove().catch(() => {});
-    incomingInvite = null; hideCall();
+    if (incomingInvite) { activeCallMeta = { ...incomingInvite, startedAt:0, finalized:false }; callOutcome = "declined"; await finalizeCallLog("declined"); await db.ref("callInvites/" + currentUid() + "/" + incomingInvite.key).remove().catch(() => {}); }
+    incomingInvite = null; activeCallMeta = null; hideCall();
   }
   async function toggleMic() {
     if (!room) return;
@@ -383,11 +413,12 @@
 
   async function hangup() {
     stopRingtone();
+    await finalizeCallLog(callOutcome);
     if (room) { const old = room; room = null; await old.disconnect(); }
     if (activeInvite) {
       await Promise.all(activeInvite.recipients.map(target => db.ref("callInvites/" + target + "/" + activeInvite.callId).remove().catch(() => {})));
     }
-    activeInvite = null; incomingInvite = null; screenShareEnabled = false; $("cx-share-screen")?.classList.remove("hidden"); $("cx-stop-screen-share")?.classList.add("hidden"); hideCall();
+    activeInvite = null; incomingInvite = null; activeCallMeta = null; callStartedAt = 0; callOutcome = "completed"; screenShareEnabled = false; $("cx-share-screen")?.classList.remove("hidden"); $("cx-stop-screen-share")?.classList.add("hidden"); hideCall();
   }
 
   document.addEventListener("DOMContentLoaded", () => {
