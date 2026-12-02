@@ -1216,3 +1216,12 @@ html.cx-platinum-user .cx-saved-icon{background:linear-gradient(135deg,#eef2f7,#
 /* Fallback colours for browsers without CSS color-mix support */
 *::-webkit-scrollbar-thumb { background: rgba(120, 132, 150, .42); }
 *::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, .72); }
+
+@supports (color: color-mix(in srgb, white, black)) {
+  *::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--text-muted, #8792a2) 38%, transparent);
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, var(--accent, #64748b) 72%, transparent);
+  }
+}
