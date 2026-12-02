@@ -13,9 +13,9 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 messaging.onBackgroundMessage(payload => {
-  const title = payload.notification?.title || "CircleX";
+  const title = payload.notification?.title || payload.data?.title || "CircleX";
   const options = {
-    body: payload.notification?.body || "আপনার নতুন মেসেজ এসেছে",
+    body: payload.notification?.body || payload.data?.body || "আপনার নতুন মেসেজ এসেছে",
     icon: "/logo.png",
     badge: "/logo.png",
     data: { url: payload.fcmOptions?.link || "/" }
@@ -25,7 +25,7 @@ messaging.onBackgroundMessage(payload => {
 
 self.addEventListener("notificationclick", event => {
   event.notification.close();
-  const target = new URL(event.notification.data?.url || "/", self.location.origin).href;
+  const target = new URL(event.notification.data?.url || "./", self.registration.scope).href;
   event.waitUntil((async () => {
     const clientsList = await clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const client of clientsList) {
