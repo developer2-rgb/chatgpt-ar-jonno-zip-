@@ -64,29 +64,44 @@
         handle.addEventListener("pointercancel", done);
       });
     });
-    heading.addEventListener("pointerdown", event => {
-      if (event.target.closest("button") || modal.classList.contains("cx-maximized") || document.fullscreenElement === modal) return;
+    const titleBar = modal.querySelector(".cx-call-top");
+    titleBar.style.cursor = "grab";
+    titleBar.style.touchAction = "none";
+    titleBar.addEventListener("pointerdown", event => {
+      if (event.button !== 0 && event.pointerType === "mouse") return;
+      if (event.target.closest("button") || modal.classList.contains("cx-maximized") ||
+          modal.classList.contains("cx-minimized") || document.fullscreenElement === modal) return;
       event.preventDefault();
       const rect = modal.getBoundingClientRect();
-      const startX = event.clientX, startY = event.clientY;
-      const offsetX = startX - rect.left, offsetY = startY - rect.top;
-      heading.setPointerCapture(event.pointerId);
-      heading.style.cursor = "grabbing";
+      const pointerId = event.pointerId;
+      const offsetX = event.clientX - rect.left;
+      const offsetY = event.clientY - rect.top;
+      // Convert the anchored bottom/right position to explicit viewport coordinates.
+      modal.style.left = rect.left + "px";
+      modal.style.top = rect.top + "px";
+      modal.style.right = "auto";
+      modal.style.bottom = "auto";
+      titleBar.style.cursor = "grabbing";
       const move = e => {
-        const left = Math.max(0, Math.min(window.innerWidth - rect.width, e.clientX - offsetX));
-        const top = Math.max(0, Math.min(window.innerHeight - Math.min(rect.height, window.innerHeight), e.clientY - offsetY));
-        modal.style.left = left + "px"; modal.style.top = top + "px";
-        modal.style.right = "auto"; modal.style.bottom = "auto";
+        if (e.pointerId !== pointerId) return;
+        e.preventDefault();
+        const maxLeft = Math.max(0, window.innerWidth - modal.offsetWidth);
+        const maxTop = Math.max(0, window.innerHeight - modal.offsetHeight);
+        const left = Math.max(0, Math.min(maxLeft, e.clientX - offsetX));
+        const top = Math.max(0, Math.min(maxTop, e.clientY - offsetY));
+        modal.style.left = left + "px";
+        modal.style.top = top + "px";
       };
-      const done = () => {
-        heading.style.cursor = "grab";
-        heading.removeEventListener("pointermove", move);
-        heading.removeEventListener("pointerup", done);
-        heading.removeEventListener("pointercancel", done);
+      const done = e => {
+        if (e && e.pointerId !== pointerId) return;
+        window.removeEventListener("pointermove", move, true);
+        window.removeEventListener("pointerup", done, true);
+        window.removeEventListener("pointercancel", done, true);
+        titleBar.style.cursor = "grab";
       };
-      heading.addEventListener("pointermove", move);
-      heading.addEventListener("pointerup", done);
-      heading.addEventListener("pointercancel", done);
+      window.addEventListener("pointermove", move, { capture: true, passive: false });
+      window.addEventListener("pointerup", done, true);
+      window.addEventListener("pointercancel", done, true);
     });
     $("cx-audio-call").addEventListener("click", () => startCall(false));
     $("cx-video-call").addEventListener("click", () => startCall(true));
