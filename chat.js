@@ -1,4 +1,6 @@
 // js/chat.js — Real-Time Messaging, Voice Notes, Long-Press Menu & Delete Choices
+const CX_MESSAGE_SOUND_URL = "Itachi%20Mangekyou%20Sharingan%20Sound%20Effect%20%5BgXfLHWTP8fM%5D.mp3";
+function playCircleXMessageSound() { try { const audio = new Audio(CX_MESSAGE_SOUND_URL); audio.volume = 0.7; const result = audio.play(); if (result?.catch) result.catch(() => {}); } catch (_) {} }
 
 // Render plain message text as safe clickable URLs. External links open a new tab;
 // CircleX group invite URLs are intercepted by the in-app group preview.
@@ -227,8 +229,17 @@ const ChatManager = {
 
   subscribeMessages(chatId) {
     this.messagesRef = db.ref(`messages/${chatId}`).limitToLast(120);
+    let firstSnapshot = true;
     this.messagesRef.on("value", (snap) => {
-      this.messagesCache = snap.val() || {};
+      const nextMessages = snap.val() || {};
+      if (!firstSnapshot) {
+        const hasIncomingMessage = Object.entries(nextMessages).some(([id, msg]) =>
+          !this.messagesCache[id] && msg && msg.senderId !== this.currentUid && msg.type !== "call"
+        );
+        if (hasIncomingMessage) playCircleXMessageSound();
+      }
+      firstSnapshot = false;
+      this.messagesCache = nextMessages;
       this.renderAllMessages();
     });
   },
@@ -308,6 +319,16 @@ const ChatManager = {
       let bodyHtml = "";
       if (msg.deletedForEveryone) {
         bodyHtml = `<p class="message-text" style="font-style:italic;opacity:0.8;">এই মেসেজটি মুছে ফেলা হয়েছে</p>`;
+      } else if (msg.type === "call") {
+        const durationMs = Number(msg.durationMs || 0);
+        const durationText = durationMs > 0
+          ? Math.floor(durationMs / 60000) + " min " + Math.floor((durationMs % 60000) / 1000) + " sec"
+          : "0 min";
+        const elapsedMs = Math.max(0, Date.now() - Number(msg.endedAt || msg.timestamp || Date.now()));
+        const agoText = elapsedMs < 60000 ? "just now" : Math.floor(elapsedMs / 60000) + " min ago";
+        const statusText = msg.status === "declined" ? "Declined" : msg.status === "cancelled" ? "Cancelled" : msg.status === "missed" ? "Missed" : msg.status === "ongoing" ? "In progress" : "Call ended";
+        const participants = Object.entries(msg.participants || {}).filter(([, p]) => p && p.joinedAt).map(([uid, p]) => escapeHTML(p.name || ChatListManager?.usersMap?.[uid]?.name || uid));
+        bodyHtml = `<div class="cx-call-log-card"><strong>${msg.callType === "video" ? "📹 Video call" : "📞 Voice call"}</strong><span>${statusText} · ${agoText}</span><span>Duration: ${durationText}</span>${participants.length ? `<small>Joined: ${participants.join(", ")}</small>` : ""}</div>`;
       } else {
         if (msg.mediaUrl && msg.mediaType === "image") {
           bodyHtml += `<img src="${msg.mediaUrl}" alt="${escapeHTML(msg.fileName || "image")}" style="max-width:220px;max-height:240px;border-radius:10px;display:block;margin-bottom:6px;object-fit:cover;" />`;
@@ -340,7 +361,7 @@ const ChatManager = {
         </div>
       `;
 
-      if (!msg.deletedForEveryone) {
+      if (!msg.deletedForEveryone && msg.type !== "call") {
         let pressTimer = null;
         let longPressed = false;
         let startX = 0;
