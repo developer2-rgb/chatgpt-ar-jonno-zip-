@@ -1,6 +1,9 @@
 package com.developer2rgb.circlex;
 
 import android.Manifest;
+import android.content.Intent;
+import android.provider.Settings;
+import android.net.Uri;
 import android.app.Activity;
 import android.os.Build;
 import android.os.Bundle;
@@ -19,6 +22,7 @@ public class MainActivity extends Activity {
     private PermissionRequest pendingWebPermissionRequest;
     private String[] pendingAndroidPermissions = new String[0];
     private static final int WEB_MEDIA_PERMISSION_REQUEST = 42;
+    private static final int APP_PERMISSION_REQUEST = 43;
     private static final String APP_URL = "https://developer2-rgb.github.io/chatgpt-ar-jonno-zip-/";
 
     @Override public void onCreate(Bundle state) {
@@ -80,6 +84,7 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == APP_PERMISSION_REQUEST) return;
         if (requestCode != WEB_MEDIA_PERMISSION_REQUEST || pendingWebPermissionRequest == null) return;
         boolean allGranted = grantResults.length > 0;
         for (int result : grantResults) allGranted &= result == PackageManager.PERMISSION_GRANTED;
@@ -89,7 +94,34 @@ public class MainActivity extends Activity {
         if (allGranted) request.grant(request.getResources()); else request.deny();
     }
 
+    private void requestCircleXPermissions() {
+        java.util.ArrayList<String> needed = new java.util.ArrayList<>();
+        String[] permissions = new String[]{Manifest.permission.READ_CONTACTS, Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO};
+        for (String permission : permissions) {
+            if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) needed.add(permission);
+        }
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            needed.add(Manifest.permission.POST_NOTIFICATIONS);
+        if (!needed.isEmpty()) ActivityCompat.requestPermissions(this, needed.toArray(new String[0]), APP_PERMISSION_REQUEST);
+    }
+
+    private void openOverlaySettings() {
+        if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
+            Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()));
+            startActivity(intent);
+        }
+    }
+
     public class NativeBridge {
+        @JavascriptInterface public void requestAppPermissions() {
+            runOnUiThread(() -> requestCircleXPermissions());
+        }
+        @JavascriptInterface public void openOverlaySettings() {
+            runOnUiThread(() -> MainActivity.this.openOverlaySettings());
+        }
+        @JavascriptInterface public boolean hasOverlayPermission() {
+            return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(MainActivity.this);
+        }
         @JavascriptInterface public void refreshPushToken() {
             FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> runOnUiThread(() -> {
                 if (webView != null) webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('circlex-native-fcm-token',{detail:"+org.json.JSONObject.quote(token)+"}));", null);
