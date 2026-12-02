@@ -337,11 +337,10 @@ const ChatListManager = {
     document.getElementById("settings-clear-blocked-btn")?.addEventListener("click", async () => {
       if (!this.currentUid) return;
       try {
-        await db.ref(`blockedGroups/${this.currentUid}`).remove();
-        this.blockedGroupsMap = {};
-        this.renderBlockedList();
-        this.renderChatsList();
-        showToast("সব ব্লকড গ্রুপ আনব্লক করা হয়েছে", "success");
+        await Promise.all([db.ref(`blockedGroups/${this.currentUid}`).remove(), db.ref(`blockedUsers/${this.currentUid}`).remove()]);
+        this.blockedGroupsMap = {}; this.blockedUsersMap = {};
+        this.renderBlockedList(); this.renderChatsList(); this.renderFriendsList();
+        showToast("সব Block করা User ও Group আনব্লক করা হয়েছে", "success");
       } catch (err) {
         showToast("আনব্লক করা যায়নি: " + err.message, "error");
       }
@@ -384,7 +383,8 @@ const ChatListManager = {
     if (!container) return;
 
     const blockedEntries = Object.entries(this.blockedGroupsMap || {});
-    if (!blockedEntries.length) {
+    const blockedUsers = Object.entries(this.blockedUsersMap || {});
+    if (!blockedEntries.length && !blockedUsers.length) {
       container.innerHTML = `<div class="empty-state"><p>কোনো ব্লকড চ্যাট বা গ্রুপ নেই।</p></div>`;
       return;
     }
@@ -424,6 +424,18 @@ const ChatListManager = {
     });
   },
 
+    blockedUsers.forEach(([userId, info]) => {
+      const user = this.usersMap?.[userId] || {};
+      const userName = info?.name || user.name || user.email || "Blocked User";
+      const item = document.createElement("div"); item.className = "chat-item";
+      item.innerHTML = '<div class="avatar-wrapper"><div class="avatar-fallback">' + escapeHTML(getInitials(userName)) + '</div></div><div class="chat-item-body"><div class="chat-item-top"><span class="chat-item-name">' + escapeHTML(userName) + '</span><button type="button" class="unblock-mini-btn">Unblock</button></div><div class="chat-item-bottom"><span class="chat-item-preview">Blocked User</span></div></div>';
+      item.querySelector(".unblock-mini-btn")?.addEventListener("click", async e => {
+        e.stopPropagation();
+        try { await db.ref(`blockedUsers/${this.currentUid}/${userId}`).remove(); showToast(userName + " আনব্লক করা হয়েছে", "success"); }
+        catch (err) { showToast("আনব্লক করা যায়নি: " + err.message, "error"); }
+      });
+      container.appendChild(item);
+    });
   listenUsers() {
     db.ref("users").on("value", (snap) => {
       this.usersMap = snap.val() || {};
