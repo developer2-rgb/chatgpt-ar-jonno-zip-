@@ -165,8 +165,10 @@
   function acceptPastedFile(file) {
     if(!file)return;
     if(file.size>20*1024*1024)return showToast('ফাইল ২০ MB-এর কম হতে হবে', 'error');
-    if (typeof MediaManager.setSelectedFile === 'function') MediaManager.setSelectedFile(file);
-    else { MediaManager.selectedFile = file; MediaManager.showPreview(file); }
+    const accepted = typeof MediaManager.setSelectedFile === 'function'
+      ? MediaManager.setSelectedFile(file)
+      : (MediaManager.selectedFile = file, MediaManager.showPreview(file), true);
+    if (!accepted) return;
     ensureMediaEditor();
     const editTools=$('cx-media-edit-tools'); if(editTools){editTools.dataset.rotation='0';editTools.dataset.filter='none';}
     const preview=$('media-preview-img'); if(preview){preview.style.transform='';preview.style.filter='';}
@@ -206,8 +208,9 @@
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,file.type||'image/png',.92));
     if(!blob)throw new Error('Image edit apply করা যায়নি');
     const edited=new File([blob],file.name||'edited-image.png',{type:blob.type||'image/png'});
-    MediaManager.selectedFile=edited;
-    const preview=$('media-preview-img');if(preview){preview.src=URL.createObjectURL(edited);preview.style.transform='';preview.style.filter='';}
+    if (typeof MediaManager.setSelectedFile === 'function') MediaManager.setSelectedFile(edited);
+    else { MediaManager.selectedFile=edited; MediaManager.showPreview(edited); }
+    const preview=$('media-preview-img');if(preview){preview.style.transform='';preview.style.filter='';}
     tools.dataset.rotation='0';tools.dataset.filter='none';
     return edited;
   }
