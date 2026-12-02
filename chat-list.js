@@ -17,8 +17,10 @@ const ChatListManager = {
   groupsMap: {},
   userChatsMeta: {},
   blockedGroupsMap: {},
+  blockedUsersMap: {},
   contactsMap: {},
   contextTargetGroup: null,
+  contextTargetUser: null,
   activeTab: "chats",
   bottomNav: "chat",
   searchQuery: "",
@@ -33,12 +35,14 @@ const ChatListManager = {
     this.bindEvents();
     this.bindThreeDotMenu();
     this.bindGroupContextMenu();
+    this.bindUserContextMenu();
     this.bindBottomNav();
     this.bindModals();
     this.listenUsers();
     this.listenGroups();
     this.listenMyChatSummaries();
     this.listenBlockedGroups();
+    this.listenBlockedUsers();
     this.listenContacts();
   },
 
@@ -451,6 +455,14 @@ const ChatListManager = {
     });
   },
 
+  listenBlockedUsers() {
+    db.ref(`blockedUsers/${this.currentUid}`).on("value", (snap) => {
+      this.blockedUsersMap = snap.val() || {};
+      this.renderFriendsList();
+      this.renderChatsList();
+    });
+  },
+
   listenContacts() {
     db.ref(`contacts/${this.currentUid}`).on("value", (snap) => {
       this.contactsMap = snap.val() || {};
@@ -466,6 +478,7 @@ const ChatListManager = {
 
     const others = Object.values(this.usersMap).filter((u) => {
       if (!u || u.uid === this.currentUid) return false;
+      if (this.blockedUsersMap?.[u.uid]) return false;
       if (hasExplicitContacts && !this.contactsMap[u.uid]) return false;
       if (!this.searchQuery) return true;
       return (u.name || "").toLowerCase().includes(this.searchQuery) ||
@@ -507,10 +520,12 @@ const ChatListManager = {
         </div>
       `;
 
-      item.addEventListener("click", () => {
-        const chatId = getDirectChatId(this.currentUid, friend.uid);
+      const friendChatId = getDirectChatId(this.currentUid, friend.uid);
+      this.bindUserContextTarget(item, friend, friendChatId, "contact");
+      item.addEventListener("click", (e) => {
+        if (item.dataset.contextTriggered === "1") { item.dataset.contextTriggered = "0"; e.preventDefault(); return; }
         document.getElementById("app-view")?.classList.add("chat-open");
-        ChatManager.openDirectChat(chatId, friend);
+        ChatManager.openDirectChat(friendChatId, friend);
       });
 
       container.appendChild(item);
@@ -529,7 +544,7 @@ const ChatListManager = {
       if (meta && meta.type === "group") return;
       const peerId = meta?.peerId || chatId.split("_").find((id) => id !== this.currentUid);
       const peer = this.usersMap[peerId];
-      if (!peer) return;
+      if (!peer || this.blockedUsersMap?.[peerId]) return;
 
       entries.push({
         chatId,
@@ -599,6 +614,8 @@ const ChatListManager = {
           </div>
         </div>
       `;
+
+      if (entry.type === "direct") this.bindUserContextTarget(item, entry.peer, entry.chatId, "chat");
 
       let pressTimer = null;
       let longPressed = false;
@@ -674,6 +691,79 @@ const ChatListManager = {
     });
   },
 
+  bindUserContextMenu() {
+    const menu = document.getElementById("user-context-menu");
+    if (!menu || menu.dataset.bound === "1") return;
+    menu.dataset.bound = "1";
+    menu.addEventListener("click", e => e.stopPropagation());
+    document.addEventListener("click", e => { if (!menu.classList.contains("hidden") && !menu.contains(e.target)) this.hideUserContextMenu(); });
+    document.getElementById("ctx-block-user-btn")?.addEventListener("click", e => { e.stopPropagation(); this.handleBlockUser(); });
+    document.getElementById("ctx-delete-user-btn")?.addEventListener("click", e => { e.stopPropagation(); this.handleDeleteUser(); });
+    document.getElementById("ctx-report-user-btn")?.addEventListener("click", e => { e.stopPropagation(); this.handleReportUser(); });
+  },
+
+  bindUserContextTarget(item, user, chatId, source) {
+    let timer = null;
+    const open = (x, y) => { item.dataset.contextTriggered = "1"; this.openUserContextMenu(user, chatId, source, x, y); };
+    item.addEventListener("contextmenu", e => { e.preventDefault(); e.stopPropagation(); open(e.clientX, e.clientY); });
+    item.addEventListener("touchstart", e => { const t=e.touches?.[0]; if (!t) return; timer=setTimeout(()=>open(t.clientX,t.clientY),500); }, {passive:true});
+    item.addEventListener("touchmove", () => { if(timer) clearTimeout(timer); timer=null; }, {passive:true});
+    ["touchend","touchcancel"].forEach(name=>item.addEventListener(name,()=>{if(timer)clearTimeout(timer);timer=null;}));
+  },
+
+  openUserContextMenu(user, chatId, source, x, y) {
+    const menu=document.getElementById("user-context-menu"), title=document.getElementById("user-menu-title"), del=document.getElementById("ctx-delete-user-btn");
+    if(!menu || !user?.uid) return;
+    this.contextTargetUser={user,chatId,source};
+    if(title) title.textContent=user.name || user.email || "User";
+    if(del) del.textContent=source === "contact" ? "🗑️ Delete Chat / Contact" : "🗑️ Delete Chat";
+    menu.classList.remove("hidden"); menu.style.display="flex";
+    const w=menu.offsetWidth||205,h=menu.offsetHeight||160;
+    menu.style.left=`${Math.max(12,Math.min(x,innerWidth-w-12))}px`;
+    menu.style.top=`${Math.max(12,Math.min(y,innerHeight-h-12))}px`;
+  },
+
+  hideUserContextMenu() { const menu=document.getElementById("user-context-menu"); menu?.classList.add("hidden"); if(menu)menu.style.display="none"; this.contextTargetUser=null; },
+
+  async closeContextChat(chatId) {
+    if(ChatManager?.currentChat?.chatId!==chatId) return;
+    ChatManager.cleanupListeners(); ChatManager.currentChat=null;
+    document.getElementById("active-chat-container")?.classList.add("hidden");
+    document.getElementById("empty-chat-state")?.classList.remove("hidden");
+    document.getElementById("app-view")?.classList.remove("chat-open");
+  },
+
+  async handleBlockUser() {
+    const target=this.contextTargetUser; this.hideUserContextMenu();
+    if(!target?.user?.uid || !this.currentUid || target.user.uid===this.currentUid) return;
+    try {
+      await db.ref(`blockedUsers/${this.currentUid}/${target.user.uid}`).set({uid:target.user.uid,name:target.user.name||"",blockedAt:firebase.database.ServerValue.TIMESTAMP});
+      if(target.chatId) await db.ref(`userChats/${this.currentUid}/${target.chatId}`).remove();
+      await this.closeContextChat(target.chatId);
+      showToast(`${target.user.name||"User"}-কে Block করা হয়েছে`,"success");
+    } catch(err) { showToast("Block করা যায়নি: "+err.message,"error"); }
+  },
+
+  async handleDeleteUser() {
+    const target=this.contextTargetUser; this.hideUserContextMenu();
+    if(!target?.user?.uid || !this.currentUid) return;
+    try {
+      const updates={}; if(target.chatId) updates[`userChats/${this.currentUid}/${target.chatId}`]=null;
+      updates[`contacts/${this.currentUid}/${target.user.uid}`]=null;
+      await db.ref().update(updates); await this.closeContextChat(target.chatId);
+      showToast("Chat / Contact মুছে ফেলা হয়েছে","success");
+    } catch(err) { showToast("Delete করা যায়নি: "+err.message,"error"); }
+  },
+
+  async handleReportUser() {
+    const target=this.contextTargetUser; this.hideUserContextMenu();
+    if(!target?.user?.uid || !this.currentUid || target.user.uid===this.currentUid) return;
+    try {
+      const ref=db.ref(`userReports/${target.user.uid}`).push();
+      await ref.set({reportedUid:target.user.uid,reportedName:target.user.name||"",reportedBy:this.currentUid,timestamp:firebase.database.ServerValue.TIMESTAMP});
+      showToast("User report জমা হয়েছে","success");
+    } catch(err) { showToast("Report পাঠানো যায়নি: "+err.message,"error"); }
+  },
   bindGroupContextMenu() {
     if (this._ctxBound) return;
     this._ctxBound = true;
@@ -765,7 +855,7 @@ const ChatListManager = {
     if (!group || !group.id || !this.currentUid) return;
 
     try {
-      const isCreator = group.createdBy === this.currentUid || group.members?.[this.currentUid] === "admin";
+      const isCreator = group.createdBy === this.currentUid || group.ownerUid === this.currentUid || ["owner", "admin"].includes(group.members?.[this.currentUid]);
       if (isCreator) {
         const memberIds = Object.keys(group.members || {});
         const updates = {
