@@ -87,11 +87,11 @@ const MediaManager = {
 
     if (nameEl) nameEl.textContent = file.name || "attachment";
     const fileIcon = document.getElementById("media-preview-file-icon");
-    const isImage = file.type?.startsWith("image/") || /\\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i.test(file.name || "");
+    const isImage = file.type?.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i.test(file.name || "");
     fileIcon?.classList.toggle("hidden", isImage);
     if (img) {
       if (this._previewObjectUrl) URL.revokeObjectURL(this._previewObjectUrl);
-      const looksLikeImage = file.type?.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp|avif)$/i.test(file.name || "");
+      const looksLikeImage = file.type?.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i.test(file.name || "");
       if (looksLikeImage) {
         this._previewObjectUrl = URL.createObjectURL(file);
         img.src = this._previewObjectUrl;
