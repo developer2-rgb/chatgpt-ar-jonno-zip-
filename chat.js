@@ -257,6 +257,7 @@ const ChatManager = {
       const isMine = msg.senderId === this.currentUid;
       const row = document.createElement("div");
       row.className = `message-row ${isMine ? "mine" : "theirs"}`;
+      row.dataset.messageId = msg.id;
 
       const bubble = document.createElement("div");
       bubble.className = "message-bubble";
