@@ -1248,3 +1248,31 @@ html.cx-platinum-user .cx-saved-icon{background:linear-gradient(135deg,#eef2f7,#
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+
+
+.media-preview-file-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  background: var(--bg-main);
+  font-size: 1.45rem;
+}
+#media-preview-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  flex: 1 1 auto;
+}
+#media-preview-bar > button {
+  flex: 0 0 auto;
+}
+@media (max-width: 520px) {
+  #media-preview-bar {
+    flex-wrap: wrap;
+  }
+  #media-preview-name {
+    flex-basis: calc(100% - 54px);
+  }
+}

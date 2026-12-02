@@ -234,7 +234,10 @@
         <!-- Media / Attachment Preview Bar -->
         <div id="media-preview-bar" class="media-preview-bar hidden">
           <img id="media-preview-img" src="" alt="Preview" class="hidden" />
+          <span id="media-preview-file-icon" class="media-preview-file-icon" aria-hidden="true">📎</span>
           <span id="media-preview-name">attachment</span>
+          <button type="button" id="rename-media-btn" class="icon-btn small" title="ফাইলের নাম পরিবর্তন">✎</button>
+          <button type="button" id="replace-media-btn" class="icon-btn small" title="অন্য ফাইল বাছুন">↻</button>
           <button type="button" id="cancel-media-btn" class="icon-btn small" title="ফাইল সরান">✕</button>
         </div>
 
@@ -259,7 +262,7 @@
           <button type="button" id="emoji-toggle-btn" class="icon-btn" title="ইমোজি">☺</button>
 
           <button type="button" id="attach-toggle-btn" class="icon-btn" title="ছবি বা ফাইল যুক্ত করুন">📎</button>
-          <input type="file" id="media-file-input" class="hidden" accept="image/*,audio/*,.pdf,.zip,.txt" />
+          <input type="file" id="media-file-input" class="hidden" accept="*/*" />
 
           <textarea
             id="message-input"

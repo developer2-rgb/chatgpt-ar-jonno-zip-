@@ -2,7 +2,6 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     // Profile photos and group logos: users may upload only into their own UID folder.
-    // All signed-in CircleX users can read shared profile/group images.
     match /circlex/{folder}/{userId}/{fileName} {
       allow read: if request.auth != null;
       allow write: if request.auth != null
@@ -12,19 +11,14 @@ service firebase.storage {
         && request.resource.contentType.matches('image/.*');
     }
 
-    // Chat attachments are shared with chat participants by the app's database rules.
-    // Storage read is authenticated; app-level chat membership is enforced by RTDB metadata.
+    // Chat attachments: permit common image, audio, video, office, archive,
+    // document and other browser-supported file types. Keep the 20 MB limit.
+    // App-level chat membership is enforced by RTDB message metadata/rules.
     match /circlex_media/{fileName} {
       allow read: if request.auth != null;
       allow write: if request.auth != null
         && request.resource != null
-        && request.resource.size < 20 * 1024 * 1024
-        && (request.resource.contentType.matches('image/.*')
-          || request.resource.contentType.matches('audio/.*')
-          || request.resource.contentType == 'application/pdf'
-          || request.resource.contentType == 'application/zip'
-          || request.resource.contentType == 'text/plain'
-          || request.resource.contentType == 'application/octet-stream');
+        && request.resource.size < 20 * 1024 * 1024;
     }
   }
 }

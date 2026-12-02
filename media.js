@@ -49,6 +49,13 @@ const MediaManager = {
     cancelMediaBtn?.addEventListener("click", () => {
       this.clearSelection();
     });
+
+    document.getElementById("replace-media-btn")?.addEventListener("click", () => {
+      fileInput?.click();
+    });
+    document.getElementById("rename-media-btn")?.addEventListener("click", () => {
+      this.renameSelectedFile();
+    });
   },
 
   setSelectedFile(file) {
@@ -79,9 +86,12 @@ const MediaManager = {
     if (!bar || !file) return;
 
     if (nameEl) nameEl.textContent = file.name || "attachment";
+    const fileIcon = document.getElementById("media-preview-file-icon");
+    const isImage = file.type?.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i.test(file.name || "");
+    fileIcon?.classList.toggle("hidden", isImage);
     if (img) {
       if (this._previewObjectUrl) URL.revokeObjectURL(this._previewObjectUrl);
-      const looksLikeImage = file.type?.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp|avif)$/i.test(file.name || "");
+      const looksLikeImage = file.type?.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i.test(file.name || "");
       if (looksLikeImage) {
         this._previewObjectUrl = URL.createObjectURL(file);
         img.src = this._previewObjectUrl;
@@ -93,6 +103,28 @@ const MediaManager = {
       }
     }
     bar.classList.remove("hidden");
+  },
+
+  renameSelectedFile() {
+    const file = this.selectedFile;
+    if (!file) return;
+    const currentName = file.name || "attachment";
+    const nextName = window.prompt("নতুন ফাইলের নাম লিখুন", currentName);
+    if (nextName === null) return;
+    const cleanName = nextName.trim().replace(/[\\\\/:*?"<>|]/g, "_").slice(0, 180);
+    if (!cleanName) {
+      showToast("ফাইলের নাম খালি রাখা যাবে না", "error");
+      return;
+    }
+    try {
+      this.setSelectedFile(new File([file], cleanName, {
+        type: file.type || "application/octet-stream",
+        lastModified: file.lastModified || Date.now()
+      }));
+      showToast("ফাইলের নাম পরিবর্তন হয়েছে", "success");
+    } catch (err) {
+      showToast("ফাইলের নাম পরিবর্তন করা যায়নি: " + (err.message || "সমস্যা"), "error");
+    }
   },
 
   clearSelection() {
@@ -114,6 +146,7 @@ const MediaManager = {
       img.classList.add("hidden");
     }
     if (nameEl) nameEl.textContent = "attachment";
+    document.getElementById("media-preview-file-icon")?.classList.remove("hidden");
     const editTools = document.getElementById("cx-media-edit-tools");
     if (editTools) {
       editTools.dataset.rotation = "0";
