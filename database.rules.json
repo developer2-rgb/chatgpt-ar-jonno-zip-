@@ -15,6 +15,9 @@
         },
         "bannerURL": {
           ".validate": "!newData.exists() || root.child('users').child($uid).child('isPremium').val() === true || auth.token.email === 'iononto2012@gmail.com'"
+        },
+        "photoURL": {
+          ".validate": "!newData.exists() || (newData.isString() && (newData.val() === '' || newData.val().length <= 190000))"
         }
       }
     },
@@ -49,6 +52,10 @@
         },
         "lastTime": {
           ".write": "auth != null && root.child('groups').child($groupId).child('members').child(auth.uid).exists()"
+        },
+        "photoURL": {
+          ".write": "auth != null && (root.child('groups').child($groupId).child('members').child(auth.uid).val() === 'owner' || root.child('groups').child($groupId).child('members').child(auth.uid).val() === 'admin')",
+          ".validate": "!newData.exists() || (newData.isString() && (newData.val() === '' || newData.val().length <= 190000))"
         }
       }
     },
@@ -89,6 +96,13 @@
           ".read": "auth != null && (auth.uid === $uid || root.child('groups').child($groupId).child('members').child(auth.uid).val() === 'owner' || root.child('groups').child($groupId).child('members').child(auth.uid).val() === 'admin')",
           ".write": "auth != null && ((auth.uid === $uid && root.child('groups').child($groupId).child('requireAdminApproval').val() === true && (!data.exists() || data.child('status').val() === 'pending') && newData.child('uid').val() === auth.uid && newData.child('status').val() === 'pending') || root.child('groups').child($groupId).child('members').child(auth.uid).val() === 'owner' || root.child('groups').child($groupId).child('members').child(auth.uid).val() === 'admin')"
         }
+      }
+    },
+    "appSettings": {
+      ".read": true,
+      "brandLogo": {
+        ".write": "auth != null && auth.token.email === 'iononto2012@gmail.com'",
+        ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 190000 && newData.val().matches(/^data:image\\\\/jpeg;base64,/))"
       }
     }
   }

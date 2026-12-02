@@ -9,17 +9,79 @@
 
   async function uploadImage(file, folder) {
     if (!file || !isImage(file)) throw new Error('একটি image নির্বাচন করুন');
-    if (file.size > 8 * 1024 * 1024) throw new Error('ছবির সাইজ ৮ MB-এর কম হতে হবে');
-    if (!storage) throw new Error('Firebase Storage চালু নেই; Storage rules/configuration পরীক্ষা করুন');
-    const ext = (file.name.split('.').pop() || 'jpg').replace(/[^a-z0-9]/gi, '').toLowerCase();
-    const ref = storage.ref('circlex/' + folder + '/' + uid() + '/' + Date.now() + '-' + safeName({name:'image.' + ext}));
-    const snap = await ref.put(file, {contentType:file.type});
-    return snap.ref.getDownloadURL();
+    if (file.size > 8 * 1024 * 1024) throw new Error('মূল ছবির সাইজ ৮ MB-এর কম হতে হবে');
+    const image = new Image();
+    const source = URL.createObjectURL(file);
+    try {
+      await new Promise((resolve, reject) => {
+        image.onload = resolve;
+        image.onerror = () => reject(new Error('ছবিটি পড়া যায়নি'));
+        image.src = source;
+      });
+      const maxSide = folder === 'app-logo' ? 320 : 384;
+      const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Image compression সমর্থিত নয়');
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      let quality = 0.78;
+      let dataUrl = canvas.toDataURL('image/jpeg', quality);
+      while (dataUrl.length > 190000 && quality > 0.4) {
+        quality -= 0.08;
+        dataUrl = canvas.toDataURL('image/jpeg', quality);
+      }
+      if (dataUrl.length > 190000) throw new Error('ছবিটি আরও ছোট করে নির্বাচন করুন (সর্বোচ্চ প্রায় ১৪০ KB)');
+      return dataUrl;
+    } finally {
+      URL.revokeObjectURL(source);
+    }
+  }
+
+  function applyAppLogo(dataUrl) {
+    document.querySelectorAll('.brand-logo').forEach(el => {
+      if (dataUrl) {
+        el.textContent = '';
+        const img = document.createElement('img');
+        img.src = dataUrl;
+        img.alt = 'CircleX Logo';
+        img.className = 'cx-app-logo-image';
+        el.appendChild(img);
+      } else {
+        el.textContent = 'CX';
+      }
+    });
+    let favicon = document.querySelector('link[rel="icon"]');
+    if (favicon && dataUrl) favicon.href = dataUrl;
+    else if (favicon) favicon.href = 'logo.png';
+  }
+
+  function bindAppLogo() {
+    if (!db) return;
+    db.ref('appSettings/brandLogo').on('value', snap => applyAppLogo(snap.val() || ''));
+    const panel = $('admin-brand-logo-panel');
+    const updateAdminPanel = user => panel?.classList.toggle('hidden', (user?.email || '').toLowerCase() !== 'iononto2012@gmail.com');
+    updateAdminPanel(auth?.currentUser);
+    auth?.onAuthStateChanged?.(updateAdminPanel);
+    $('pick-app-logo-btn')?.addEventListener('click', () => $('app-logo-file')?.click());
+    $('app-logo-file')?.addEventListener('change', async e => {
+      const file = e.target.files?.[0]; e.target.value = '';
+      if (!file) return;
+      if ((auth?.currentUser?.email || '').toLowerCase() !== 'iononto2012@gmail.com') return showToast('শুধু Admin App Logo পরিবর্তন করতে পারবেন', 'error');
+      try {
+        const dataUrl = await uploadImage(file, 'app-logo');
+        await db.ref('appSettings/brandLogo').set(dataUrl);
+        showToast('App Logo পরিবর্তন হয়েছে', 'success');
+      } catch (err) { showToast('App Logo পরিবর্তন হয়নি: ' + err.message, 'error'); }
+    });
   }
 
   function setImagePreview(file, imgId) {
     const img = $(imgId); if (!img) return;
-    img.src = URL.createObjectURL(file); img.classList.remove('hidden');
+    if (img.dataset.objectUrl) URL.revokeObjectURL(img.dataset.objectUrl);
+    img.dataset.objectUrl = URL.createObjectURL(file);
+    img.src = img.dataset.objectUrl; img.classList.remove('hidden');
   }
 
   async function bindReliableLogos() {
@@ -31,7 +93,6 @@
       try {
         const url = await uploadImage(file, 'profile-photos');
         await db.ref('users/' + uid()).update({photoURL:url, updatedAt:Date.now()});
-        await auth.currentUser.updateProfile({photoURL:url}).catch(()=>{});
         if (AuthManager.currentProfile) AuthManager.currentProfile.photoURL = url;
         AuthManager.renderMyProfileUI(AuthManager.currentProfile);
         showToast('Profile picture সফলভাবে পরিবর্তন হয়েছে', 'success');
@@ -248,6 +309,7 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     bindReliableLogos();
+    bindAppLogo();
     installSavedMessages();
     ensureComposerMenu();
     ensureMediaEditor();
