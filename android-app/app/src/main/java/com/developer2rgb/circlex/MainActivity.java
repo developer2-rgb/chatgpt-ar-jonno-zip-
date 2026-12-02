@@ -2,6 +2,7 @@ package com.developer2rgb.circlex;
 
 import android.Manifest;
 import android.content.Intent;
+import android.media.AudioManager;
 import android.provider.Settings;
 import android.net.Uri;
 import android.app.Activity;
@@ -19,6 +20,8 @@ import com.google.firebase.messaging.FirebaseMessaging;
 
 public class MainActivity extends Activity {
     private WebView webView;
+    private int previousAudioMode = AudioManager.MODE_NORMAL;
+    private boolean previousSpeakerState = false;
     private PermissionRequest pendingWebPermissionRequest;
     private String[] pendingAndroidPermissions = new String[0];
     private static final int WEB_MEDIA_PERMISSION_REQUEST = 42;
@@ -121,6 +124,20 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public boolean hasOverlayPermission() {
             return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(MainActivity.this);
+        }
+        @JavascriptInterface public void setCallAudioMode(boolean enabled) {
+            runOnUiThread(() -> {
+                AudioManager audio = (AudioManager)getSystemService(AUDIO_SERVICE);
+                if (enabled) {
+                    previousAudioMode = audio.getMode();
+                    previousSpeakerState = audio.isSpeakerphoneOn();
+                    audio.setMode(AudioManager.MODE_IN_COMMUNICATION);
+                    audio.setSpeakerphoneOn(true);
+                } else {
+                    audio.setSpeakerphoneOn(previousSpeakerState);
+                    audio.setMode(previousAudioMode);
+                }
+            });
         }
         @JavascriptInterface public void setRingtonePreferences(String callTone, String notificationTone) {
             runOnUiThread(() -> {
