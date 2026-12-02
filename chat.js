@@ -1,6 +1,4 @@
 // js/chat.js — Real-Time Messaging, Voice Notes, Long-Press Menu & Delete Choices
-const CX_MESSAGE_SOUND_URL = "Itachi%20Mangekyou%20Sharingan%20Sound%20Effect%20%5BgXfLHWTP8fM%5D.mp3";
-function playCircleXMessageSound() { try { const audio = new Audio(CX_MESSAGE_SOUND_URL); audio.volume = 0.7; const result = audio.play(); if (result?.catch) result.catch(() => {}); } catch (_) {} }
 
 // Render plain message text as safe clickable URLs. External links open a new tab;
 // CircleX group invite URLs are intercepted by the in-app group preview.
@@ -229,17 +227,8 @@ const ChatManager = {
 
   subscribeMessages(chatId) {
     this.messagesRef = db.ref(`messages/${chatId}`).limitToLast(120);
-    let firstSnapshot = true;
     this.messagesRef.on("value", (snap) => {
-      const nextMessages = snap.val() || {};
-      if (!firstSnapshot) {
-        const hasIncomingMessage = Object.entries(nextMessages).some(([id, msg]) =>
-          !this.messagesCache[id] && msg && msg.senderId !== this.currentUid && msg.type !== "call"
-        );
-        if (hasIncomingMessage) playCircleXMessageSound();
-      }
-      firstSnapshot = false;
-      this.messagesCache = nextMessages;
+      this.messagesCache = snap.val() || {};
       this.renderAllMessages();
     });
   },
