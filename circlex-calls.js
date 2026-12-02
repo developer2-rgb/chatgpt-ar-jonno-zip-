@@ -156,7 +156,18 @@
   }
   function startRingtone() {
     stopRingtone();
-    try { ringtoneAudio = new Audio(CALL_RINGTONE_URL); ringtoneAudio.loop = true; ringtoneAudio.volume = 0.85; const play = ringtoneAudio.play(); if (play?.catch) play.catch(() => {}); } catch (_) {}
+    const selected = localStorage.getItem("cx_call_ringtone") || "naruto";
+    if (selected === "silent") return;
+    const source = selected === "itachi"
+      ? "Itachi%20Mangekyou%20Sharingan%20Sound%20Effect%20%5BgXfLHWTP8fM%5D.mp3"
+      : selected === "default" ? CALL_RINGTONE_URL : CALL_RINGTONE_URL;
+    try {
+      ringtoneAudio = new Audio(source);
+      ringtoneAudio.loop = true;
+      ringtoneAudio.volume = 0.85;
+      const play = ringtoneAudio.play();
+      if (play?.catch) play.catch(() => {});
+    } catch (_) {}
   }
   function stopRingtone() {
     if (ringtoneAudio) { ringtoneAudio.pause(); ringtoneAudio.currentTime = 0; ringtoneAudio = null; }
@@ -235,6 +246,7 @@
   async function connectRoom(roomName, video, attemptId = null) {
     if (!window.LivekitClient?.Room) throw new Error("Call SDK load হয়নি; পেজ reload করে চেষ্টা করুন");
     await requestCallMedia(video);
+    if (window.CircleXNative?.setCallAudioMode) window.CircleXNative.setCallAudioMode(true);
     const credentials = await getRoomToken(roomName);
     if (attemptId !== null && attemptId !== callAttempt) return;
     room = new LivekitClient.Room({ adaptiveStream: true, dynacast: true });
