@@ -16,7 +16,7 @@
 
     const modal = document.createElement("div");
     modal.id = "cx-call-modal"; modal.className = "cx-call-modal hidden";
-    modal.innerHTML = '<div class="cx-call-card"><div class="cx-call-top"><strong id="cx-call-title">CircleX Call</strong><span id="cx-call-status">Connecting…</span></div><div id="cx-call-media" class="cx-call-media"><video id="cx-local-video" autoplay playsinline muted></video><div id="cx-remote-media"></div><div id="cx-remote-audio"></div></div><div id="cx-incoming-actions" class="cx-call-actions hidden"><button type="button" id="cx-call-accept" class="cx-call-accept">Accept</button><button type="button" id="cx-call-reject" class="cx-call-reject">Decline</button></div><div id="cx-active-actions" class="cx-call-actions hidden"><button type="button" id="cx-toggle-mic">Mute</button><button type="button" id="cx-toggle-camera">Camera off</button><button type="button" id="cx-share-screen">Share screen</button><button type="button" id="cx-hangup" class="cx-call-reject">End call</button></div></div>';
+    modal.innerHTML = '<div class="cx-call-card"><div class="cx-call-top"><div class="cx-call-heading"><strong id="cx-call-title">CircleX Call</strong><span id="cx-call-status">Connecting…</span></div><div class="cx-window-actions"><button type="button" id="cx-call-minimize" title="Minimize">—</button><button type="button" id="cx-call-maximize" title="Maximize">□</button><button type="button" id="cx-call-fullscreen" title="Full screen">⛶</button></div></div><div id="cx-screen-stage" class="cx-screen-stage hidden"><div class="cx-screen-stage-head"><strong id="cx-screen-stage-label">Screen sharing</strong><button type="button" id="cx-screen-stage-fullscreen">Full screen</button></div><div id="cx-screen-stage-content"></div></div><div id="cx-call-media" class="cx-call-media"><div class="cx-local-tile"><video id="cx-local-video" autoplay playsinline muted></video><span>You</span></div><div id="cx-remote-media"></div><div id="cx-remote-audio"></div></div><div id="cx-incoming-actions" class="cx-call-actions hidden"><button type="button" id="cx-call-accept" class="cx-call-accept">Accept</button><button type="button" id="cx-call-reject" class="cx-call-reject">Decline</button></div><div id="cx-active-actions" class="cx-call-actions hidden"><button type="button" id="cx-toggle-mic">Mute</button><button type="button" id="cx-toggle-camera">Camera off</button><button type="button" id="cx-share-screen">Share screen</button><button type="button" id="cx-stop-screen-share" class="hidden">Stop sharing</button><button type="button" id="cx-hangup" class="cx-call-reject">End call</button></div></div>';
     document.body.appendChild(modal);
     $("cx-audio-call").addEventListener("click", () => startCall(false));
     $("cx-video-call").addEventListener("click", () => startCall(true));
@@ -26,18 +26,27 @@
     $("cx-toggle-mic").addEventListener("click", toggleMic);
     $("cx-toggle-camera").addEventListener("click", toggleCamera);
     $("cx-share-screen").addEventListener("click", toggleScreenShare);
+    $("cx-stop-screen-share").addEventListener("click", stopScreenShare);
+    $("cx-call-minimize").addEventListener("click", () => { const minimized = $("cx-call-modal").classList.toggle("cx-minimized"); $("cx-call-minimize").textContent = minimized ? "↗" : "—"; $("cx-call-minimize").title = minimized ? "Restore call" : "Minimize"; });
+    $("cx-call-maximize").addEventListener("click", () => { $("cx-call-modal").classList.remove("cx-minimized"); $("cx-call-minimize").textContent = "—"; $("cx-call-modal").classList.toggle("cx-maximized"); });
+    $("cx-call-fullscreen").addEventListener("click", () => { $("cx-call-modal").classList.remove("cx-minimized"); $("cx-call-minimize").textContent = "—"; toggleCallFullscreen(); });
+    $("cx-screen-stage-fullscreen").addEventListener("click", toggleScreenFullscreen);
+    $("cx-call-title").addEventListener("click", () => $("cx-call-modal").classList.remove("cx-minimized"));
   }
 
   function showCall(title, status) {
     $("cx-call-title").textContent = title || "CircleX Call";
     $("cx-call-status").textContent = status || "";
-    $("cx-call-modal").classList.remove("hidden");
+    $("cx-call-modal").classList.remove("hidden", "cx-minimized");
   }
   function hideCall() {
     $("cx-call-modal")?.classList.add("hidden");
     $("cx-incoming-actions")?.classList.add("hidden");
     $("cx-active-actions")?.classList.add("hidden");
     $("cx-remote-media")?.replaceChildren();
+    $("cx-screen-stage-content")?.replaceChildren();
+    $("cx-screen-stage")?.classList.add("hidden");
+    $("cx-call-modal")?.classList.remove("cx-minimized", "cx-maximized");
     $("cx-remote-audio")?.replaceChildren();
     const local = $("cx-local-video"); if(local) local.srcObject = null;
   }
@@ -83,6 +92,20 @@
     return data;
   }
 
+  function isScreenShareTrack(track) {
+    const source = track?.source;
+    return source === LivekitClient?.Track?.Source?.ScreenShare || source === "screen_share";
+  }
+
+  async function toggleCallFullscreen() {
+    const el = $("cx-call-modal");
+    try { if (document.fullscreenElement === el) await document.exitFullscreen(); else await el.requestFullscreen(); } catch (_) { showToast("Fullscreen এই browser-এ সমর্থিত নয়", "error"); }
+  }
+  async function toggleScreenFullscreen() {
+    const el = $("cx-screen-stage-content");
+    try { if (document.fullscreenElement === el) await document.exitFullscreen(); else await el.requestFullscreen(); } catch (_) { showToast("Screen fullscreen চালু করা যায়নি", "error"); }
+  }
+
   async function connectRoom(roomName, video) {
     if (!window.LivekitClient?.Room) throw new Error("Call SDK load হয়নি; পেজ reload করে চেষ্টা করুন");
     const credentials = await getRoomToken(roomName);
@@ -90,14 +113,57 @@
     room.on(LivekitClient.RoomEvent.TrackSubscribed, (track, publication, participant) => {
       const el = track.attach();
       if (track.kind === LivekitClient.Track.Kind.Video) {
-        el.className = "cx-remote-video"; $("cx-remote-media").appendChild(el);
+        const tile = document.createElement("div");
+        tile.className = isScreenShareTrack(track) ? "cx-remote-tile cx-remote-screen-tile" : "cx-remote-tile";
+        tile.dataset.trackSid = publication.trackSid || "";
+        el.className = isScreenShareTrack(track) ? "cx-remote-video cx-screen-video" : "cx-remote-video";
+        tile.appendChild(el);
+        const label = document.createElement("span");
+        label.className = "cx-tile-label";
+        label.textContent = isScreenShareTrack(track) ? participant.identity + " — Screen" : participant.identity;
+        tile.appendChild(label);
+        if (isScreenShareTrack(track)) {
+          $("cx-screen-stage-content").appendChild(tile);
+          $("cx-screen-stage").classList.remove("hidden");
+          $("cx-screen-stage-label").textContent = participant.identity + " is sharing a screen";
+          $("cx-call-status").textContent = "Already sharing a screen";
+          $("cx-share-screen").disabled = true;
+          $("cx-share-screen").textContent = "Already sharing";
+          el.addEventListener("click", toggleScreenFullscreen);
+        } else {
+          $("cx-remote-media").appendChild(tile);
+        }
       } else if (track.kind === LivekitClient.Track.Kind.Audio) {
         $("cx-remote-audio").appendChild(el);
       }
-      $("cx-call-status").textContent = participant.identity + " connected";
+      $("cx-call-status").textContent = isScreenShareTrack(track) ? "Already sharing a screen" : participant.identity + " connected";
     });
-    room.on(LivekitClient.RoomEvent.TrackUnsubscribed, track => track.detach().forEach(el => el.remove()));
+    room.on(LivekitClient.RoomEvent.LocalTrackUnpublished, publication => {
+      if (publication?.source === LivekitClient.Track.Source.ScreenShare) {
+        screenShareEnabled = false;
+        $("cx-share-screen").classList.remove("hidden");
+        $("cx-stop-screen-share").classList.add("hidden");
+        $("cx-call-status").textContent = "Connected";
+      }
+    });
+    room.on(LivekitClient.RoomEvent.TrackUnsubscribed, (track, publication, participant) => {
+      track.detach().forEach(el => el.remove());
+      const sid = publication?.trackSid;
+      if (sid) document.querySelectorAll('[data-track-sid="' + sid + '"]').forEach(node => node.remove());
+      if (isScreenShareTrack(track) && !$("cx-screen-stage-content").querySelector("video")) {
+        $("cx-screen-stage").classList.add("hidden");
+        $("cx-share-screen").disabled = false;
+        $("cx-share-screen").textContent = "Share screen";
+        $("cx-call-status").textContent = "Connected";
+      }
+    });
     room.on(LivekitClient.RoomEvent.ParticipantConnected, p => { $("cx-call-status").textContent = p.identity + " connected"; });
+    room.on(LivekitClient.RoomEvent.ParticipantDisconnected, p => {
+      $("cx-remote-media").querySelectorAll(".cx-remote-tile").forEach(tile => {
+        if (tile.textContent.includes(p.identity)) tile.remove();
+      });
+      $("cx-call-status").textContent = "Connected";
+    });
     room.on(LivekitClient.RoomEvent.Disconnected, () => { if (room) { room = null; hideCall(); } });
     await room.connect(credentials.url, credentials.token);
     await room.localParticipant.setMicrophoneEnabled(true);
@@ -203,13 +269,24 @@
       showToast("Screen share চালু করা যায়নি: " + (e.message || "permission denied"), "error");
     }
   }
+  async function stopScreenShare() {
+    if (!room || !screenShareEnabled) return;
+    try {
+      await room.localParticipant.setScreenShareEnabled(false);
+      screenShareEnabled = false;
+      $("cx-share-screen").classList.remove("hidden");
+      $("cx-stop-screen-share").classList.add("hidden");
+      $("cx-call-status").textContent = "Connected";
+    } catch (e) { showToast("Screen share বন্ধ করা যায়নি: " + (e.message || ""), "error"); }
+  }
+
   async function hangup() {
     stopRingtone();
     if (room) { const old = room; room = null; await old.disconnect(); }
     if (activeInvite) {
       await Promise.all(activeInvite.recipients.map(target => db.ref("callInvites/" + target + "/" + activeInvite.callId).remove().catch(() => {})));
     }
-    activeInvite = null; incomingInvite = null; screenShareEnabled = false; hideCall();
+    activeInvite = null; incomingInvite = null; screenShareEnabled = false; $("cx-share-screen")?.classList.remove("hidden"); $("cx-stop-screen-share")?.classList.add("hidden"); hideCall();
   }
 
   document.addEventListener("DOMContentLoaded", () => {
