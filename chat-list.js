@@ -337,6 +337,9 @@ const ChatListManager = {
     document.getElementById("settings-clear-blocked-btn")?.addEventListener("click", async () => {
       if (!this.currentUid) return;
       try {
+        await Promise.all(Object.entries(this.blockedUsersMap || {}).map(([uid, info]) =>
+          db.ref(`blockedDirectChats/${info?.chatId || getDirectChatId(this.currentUid, uid)}/blockedBy/${this.currentUid}`).remove()
+        ));
         await Promise.all([db.ref(`blockedGroups/${this.currentUid}`).remove(), db.ref(`blockedUsers/${this.currentUid}`).remove()]);
         this.blockedGroupsMap = {}; this.blockedUsersMap = {};
         this.renderBlockedList(); this.renderChatsList(); this.renderFriendsList();
