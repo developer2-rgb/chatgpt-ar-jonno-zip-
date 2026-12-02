@@ -12,7 +12,7 @@
     const permission = await Notification.requestPermission();
     if (permission !== "granted") throw new Error("Notification permission দেওয়া হয়নি");
 
-    const registration = await navigator.serviceWorker.register("/firebase-messaging-sw.js");
+    const registration = await navigator.serviceWorker.register(new URL("firebase-messaging-sw.js", window.location.href));
     const messaging = firebase.messaging();
     const token = await messaging.getToken({ vapidKey: VAPID_PUBLIC_KEY, serviceWorkerRegistration: registration });
     if (!token) throw new Error("FCM device token পাওয়া যায়নি");
@@ -27,8 +27,8 @@
     if (!response.ok) throw new Error(result.error || "Push registration ব্যর্থ হয়েছে");
 
     messaging.onMessage(payload => {
-      const title = payload.notification?.title || "CircleX";
-      const body = payload.notification?.body || "নতুন notification";
+      const title = payload.notification?.title || payload.data?.title || "CircleX";
+      const body = payload.notification?.body || payload.data?.body || "নতুন notification";
       if (typeof showToast === "function") showToast(title + ": " + body, "info");
     });
     return true;
