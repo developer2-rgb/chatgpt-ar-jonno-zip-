@@ -92,7 +92,21 @@
     return data;
   }
 
-  function isScreenShareTrack(track) {\n    const source = track?.source;\n    return source === LivekitClient?.Track?.Source?.ScreenShare || source === "screen_share";\n  }\n\n  async function toggleCallFullscreen() {\n    const el = $("cx-call-modal");\n    try { if (document.fullscreenElement === el) await document.exitFullscreen(); else await el.requestFullscreen(); } catch (_) { showToast("Fullscreen এই browser-এ সমর্থিত নয়", "error"); }\n  }\n  async function toggleScreenFullscreen() {\n    const el = $("cx-screen-stage-content");\n    try { if (document.fullscreenElement === el) await document.exitFullscreen(); else await el.requestFullscreen(); } catch (_) { showToast("Screen fullscreen চালু করা যায়নি", "error"); }\n  }\n\n  async function connectRoom(roomName, video) {
+  function isScreenShareTrack(track) {
+    const source = track?.source;
+    return source === LivekitClient?.Track?.Source?.ScreenShare || source === "screen_share";
+  }
+
+  async function toggleCallFullscreen() {
+    const el = $("cx-call-modal");
+    try { if (document.fullscreenElement === el) await document.exitFullscreen(); else await el.requestFullscreen(); } catch (_) { showToast("Fullscreen এই browser-এ সমর্থিত নয়", "error"); }
+  }
+  async function toggleScreenFullscreen() {
+    const el = $("cx-screen-stage-content");
+    try { if (document.fullscreenElement === el) await document.exitFullscreen(); else await el.requestFullscreen(); } catch (_) { showToast("Screen fullscreen চালু করা যায়নি", "error"); }
+  }
+
+  async function connectRoom(roomName, video) {
     if (!window.LivekitClient?.Room) throw new Error("Call SDK load হয়নি; পেজ reload করে চেষ্টা করুন");
     const credentials = await getRoomToken(roomName);
     room = new LivekitClient.Room({ adaptiveStream: true, dynacast: true });
@@ -255,7 +269,18 @@
       showToast("Screen share চালু করা যায়নি: " + (e.message || "permission denied"), "error");
     }
   }
-  async function stopScreenShare() {\n    if (!room || !screenShareEnabled) return;\n    try {\n      await room.localParticipant.setScreenShareEnabled(false);\n      screenShareEnabled = false;\n      $("cx-share-screen").classList.remove("hidden");\n      $("cx-stop-screen-share").classList.add("hidden");\n      $("cx-call-status").textContent = "Connected";\n    } catch (e) { showToast("Screen share বন্ধ করা যায়নি: " + (e.message || ""), "error"); }\n  }\n\n  async function hangup() {
+  async function stopScreenShare() {
+    if (!room || !screenShareEnabled) return;
+    try {
+      await room.localParticipant.setScreenShareEnabled(false);
+      screenShareEnabled = false;
+      $("cx-share-screen").classList.remove("hidden");
+      $("cx-stop-screen-share").classList.add("hidden");
+      $("cx-call-status").textContent = "Connected";
+    } catch (e) { showToast("Screen share বন্ধ করা যায়নি: " + (e.message || ""), "error"); }
+  }
+
+  async function hangup() {
     stopRingtone();
     if (room) { const old = room; room = null; await old.disconnect(); }
     if (activeInvite) {
