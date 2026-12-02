@@ -74,35 +74,36 @@
   }
 
   function installSavedMessages() {
-    const addEntry = () => {
-      const host = $('chat-list-container'); if (!host || !uid()) return;
-      $('cx-saved-messages-entry')?.remove();
-      const row = document.createElement('button');
-      row.type = 'button'; row.id = 'cx-saved-messages-entry'; row.className = 'chat-item cx-saved-entry';
-      const title = AuthManager?.currentProfile?.name || auth.currentUser?.displayName || 'You';
-      row.innerHTML = '<span class="cx-saved-icon">🔖</span><span class="chat-item-body"><span class="chat-item-name">Saved Messages</span><span class="chat-item-preview">নিজের জন্য ব্যক্তিগত নোট ও ফাইল</span></span>';
-      row.addEventListener('click', async () => {
-        const id = 'saved_' + uid();
-        const me = AuthManager?.currentProfile || {};
-        const updates = {};
-        updates['userChats/' + uid() + '/' + id] = {type:'direct', peerId:uid(), title:'Saved Messages', lastMessage:'নিজের জন্য সংরক্ষিত মেসেজ', lastTime:Date.now(), unread:0, isSavedMessages:true};
-        await db.ref().update(updates);
+    const button = $('settings-saved-messages-btn');
+    if (!button || button.dataset.bound === 'true') return;
+    button.dataset.bound = 'true';
+    button.addEventListener('click', async () => {
+      if (!uid()) return showToast('আগে লগইন করুন', 'error');
+      const id = 'saved_' + uid();
+      const me = AuthManager?.currentProfile || {};
+      try {
+        await db.ref('userChats/' + uid() + '/' + id).update({
+          type: 'direct',
+          peerId: uid(),
+          title: 'Saved Messages',
+          lastMessage: 'নিজের জন্য সংরক্ষিত মেসেজ',
+          lastTime: Date.now(),
+          unread: 0,
+          isSavedMessages: true
+        });
         $('app-view')?.classList.add('chat-open');
-        ChatManager.openDirectChat(id, {uid:uid(), name:'Saved Messages', photoURL:me.photoURL || ''});
-        $('peer-name').textContent = 'Saved Messages';
-        $('peer-presence-text').textContent = 'শুধু আপনি দেখতে পাবেন';
-      });
-      host.prepend(row);
-    };
-    if (ChatListManager && !ChatListManager._cxSavedWrapped) {
-      ChatListManager._cxSavedWrapped = true;
-      const old = ChatListManager.renderChatsList.bind(ChatListManager);
-      ChatListManager.renderChatsList = function(...args) { const r=old(...args); addEntry(); return r; };
-    }
-    addEntry();
-    auth?.onAuthStateChanged?.(u => { if (u) setTimeout(addEntry, 250); });
+        await ChatManager.openDirectChat(id, {
+          uid: uid(),
+          name: 'Saved Messages',
+          photoURL: me.photoURL || ''
+        });
+        if ($('peer-name')) $('peer-name').textContent = 'Saved Messages';
+        if ($('peer-presence-text')) $('peer-presence-text').textContent = 'শুধু আপনি দেখতে পাবেন';
+      } catch (err) {
+        showToast('Saved Messages খোলা যায়নি: ' + (err.message || 'Unknown error'), 'error');
+      }
+    });
   }
-
   function ensureComposerMenu() {
     const input = $('message-input'); if (!input || $('cx-composer-menu')) return;
     const menu = document.createElement('div');
@@ -164,8 +165,8 @@
   function acceptPastedFile(file) {
     if(!file)return;
     if(file.size>20*1024*1024)return showToast('ফাইল ২০ MB-এর কম হতে হবে', 'error');
-    MediaManager.selectedFile = file;
-    MediaManager.showPreview(file);
+    if (typeof MediaManager.setSelectedFile === 'function') MediaManager.setSelectedFile(file);
+    else { MediaManager.selectedFile = file; MediaManager.showPreview(file); }
     ensureMediaEditor();
     const editTools=$('cx-media-edit-tools'); if(editTools){editTools.dataset.rotation='0';editTools.dataset.filter='none';}
     const preview=$('media-preview-img'); if(preview){preview.style.transform='';preview.style.filter='';}
