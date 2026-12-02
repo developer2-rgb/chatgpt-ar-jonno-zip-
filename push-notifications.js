@@ -3,6 +3,37 @@
   const PUSH_API = "https://circlex-livekit-server.onrender.com";
   const VAPID_PUBLIC_KEY = "BJ_voeuBox7mNOcdX6ebpd22RN6LpDJdCvT-02lZ69I574xwI7UxsRLtdLgULX9Wu3HUz3bxQQcjZ38h6SGvvBc";
 
+  let pendingNativeToken = "";
+  let nativeTokenRegistered = "";
+
+  async function registerPushToken(token, platform) {
+    const user = auth?.currentUser;
+    if (!user || !token) return false;
+    const idToken = await user.getIdToken();
+    const response = await fetch(PUSH_API + "/push/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idToken },
+      body: JSON.stringify({ token, platform })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || "Push registration ব্যর্থ হয়েছে");
+    return true;
+  }
+
+  async function registerNativeToken(token) {
+    pendingNativeToken = token || pendingNativeToken;
+    if (!pendingNativeToken || !auth?.currentUser || nativeTokenRegistered === pendingNativeToken) return;
+    await registerPushToken(pendingNativeToken, "android");
+    nativeTokenRegistered = pendingNativeToken;
+  }
+
+  window.addEventListener("circlex-native-fcm-token", event => {
+    registerNativeToken(String(event.detail || "")).catch(error => console.warn("Native push registration failed:", error));
+  });
+  auth?.onAuthStateChanged?.(() => {
+    if (pendingNativeToken) registerNativeToken(pendingNativeToken).catch(error => console.warn("Native push registration failed:", error));
+  });
+
   async function enableCircleXPush() {
     const user = auth?.currentUser;
     if (!user) throw new Error("আগে CircleX-এ লগইন করুন");
@@ -17,14 +48,7 @@
     const token = await messaging.getToken({ vapidKey: VAPID_PUBLIC_KEY, serviceWorkerRegistration: registration });
     if (!token) throw new Error("FCM device token পাওয়া যায়নি");
 
-    const idToken = await user.getIdToken();
-    const response = await fetch(PUSH_API + "/push/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idToken },
-      body: JSON.stringify({ token })
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || "Push registration ব্যর্থ হয়েছে");
+    await registerPushToken(token, "web");
 
     messaging.onMessage(payload => {
       const title = payload.notification?.title || payload.data?.title || "CircleX";
