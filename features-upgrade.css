@@ -17,3 +17,12 @@
 html.cx-gold-theme{--accent:#c99a2e}
 html.cx-ocean-theme{--accent:#0891b2}
 @media(max-width:600px){#chat-info-modal .modal-card{width:calc(100vw - 20px);max-height:92dvh}.cx-profile-banner{max-height:140px}}
+
+/* Group membership and invite review */
+#cx-add-member-panel{display:flex;flex-direction:column;gap:10px;min-width:0;padding:12px;margin-bottom:14px;border:1px solid var(--border-subtle);border-radius:12px;background:var(--bg-main)}
+#cx-add-member-panel input[type=email]{width:100%;min-width:0;padding:10px;border:1px solid var(--border-subtle);border-radius:9px;background:var(--bg-main);color:var(--text-primary)}
+#cx-group-join-requests{display:flex;flex-direction:column;gap:8px;min-width:0;margin-top:8px}
+.cx-join-request{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:9px;border:1px solid var(--border-subtle);border-radius:9px;overflow-wrap:anywhere}
+.cx-join-request span{flex:1 1 140px;min-width:0;color:var(--text-primary);font-size:.85rem}
+.cx-join-request button{padding:7px 10px;border:1px solid var(--border-subtle);border-radius:8px;background:var(--bg-main);color:var(--text-primary);cursor:pointer}
+@media(max-width:480px){.cx-join-request{align-items:stretch}.cx-join-request button{flex:1}}
