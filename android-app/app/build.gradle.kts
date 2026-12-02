@@ -18,6 +18,13 @@ dependencies {
     implementation("com.google.firebase:firebase-messaging")
     implementation("androidx.core:core:1.15.0")
 }
+val copyCircleXLauncherIcon by tasks.registering(Copy::class) {
+    from(rootProject.projectDir.parentFile) {
+        include("logo.png")
+        rename { "circlex_launcher.png" }
+    }
+    into(layout.projectDirectory.dir("src/main/res/drawable"))
+}
 val copyCircleXTones by tasks.registering(Copy::class) {
     from(rootProject.projectDir.parentFile) {
         include("Itachi Mangekyou Sharingan Sound Effect [gXfLHWTP8fM].mp3")
@@ -29,4 +36,4 @@ val copyCircleXTones by tasks.registering(Copy::class) {
     }
     into(layout.projectDirectory.dir("src/main/res/raw"))
 }
-tasks.named("preBuild").configure { dependsOn(copyCircleXTones) }
+tasks.named("preBuild").configure { dependsOn(copyCircleXTones, copyCircleXLauncherIcon) }
