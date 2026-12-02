@@ -1369,3 +1369,9 @@ html.cx-platinum-user .cx-saved-icon{background:linear-gradient(135deg,#eef2f7,#
 /* CircleX call history cards and participant list */
 .cx-call-log-card{display:flex;flex-direction:column;gap:4px;min-width:180px;padding:10px 12px;border:1px solid var(--border-subtle);border-radius:12px;background:var(--bg-surface);color:var(--text-primary)}
 .cx-call-log-card strong{font-size:.88rem}.cx-call-log-card span{font-size:.76rem;color:var(--text-secondary)}.cx-call-log-card small{font-size:.72rem;color:var(--text-muted);line-height:1.45;overflow-wrap:anywhere}
+
+/* Settings: ringtone preview and app permission actions */
+.cx-tone-actions{display:flex;gap:8px;margin:6px 0 12px}
+.cx-tone-actions .settings-action-btn{flex:1;min-width:0}
+#cx-call-ringtone,#cx-notification-ringtone{width:100%;text-align:left}
+#cx-extra-settings h4{margin:14px 0 8px}
