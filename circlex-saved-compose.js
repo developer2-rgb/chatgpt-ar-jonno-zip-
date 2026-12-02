@@ -61,7 +61,9 @@
     if (!db) return;
     db.ref('appSettings/brandLogo').on('value', snap => applyAppLogo(snap.val() || ''));
     const panel = $('admin-brand-logo-panel');
-    if (panel) panel.classList.toggle('hidden', (auth?.currentUser?.email || '').toLowerCase() !== 'iononto2012@gmail.com');
+    const updateAdminPanel = user => panel?.classList.toggle('hidden', (user?.email || '').toLowerCase() !== 'iononto2012@gmail.com');
+    updateAdminPanel(auth?.currentUser);
+    auth?.onAuthStateChanged?.(updateAdminPanel);
     $('pick-app-logo-btn')?.addEventListener('click', () => $('app-logo-file')?.click());
     $('app-logo-file')?.addEventListener('change', async e => {
       const file = e.target.files?.[0]; e.target.value = '';
