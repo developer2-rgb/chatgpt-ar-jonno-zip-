@@ -1107,3 +1107,18 @@ body {
 .message-row.cx-search-match .message-bubble{outline:2px solid var(--accent);outline-offset:3px;animation:cxSearchPulse 1.2s ease}
 @keyframes cxSearchPulse{0%,100%{outline-offset:3px}50%{outline-offset:7px}}
 @media(prefers-reduced-motion:reduce){.message-row.cx-search-match .message-bubble{animation:none}}
+
+/* CircleX call experience */
+.cx-call-modal{position:fixed;inset:0;z-index:5000;background:rgba(2,6,23,.88);display:grid;place-items:center;padding:14px}
+.cx-call-card{width:min(760px,100%);max-height:94dvh;overflow:auto;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:20px;padding:16px;box-shadow:0 24px 80px #0008}
+.cx-call-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+#cx-call-title{font-size:1rem}#cx-call-status{font-size:.8rem;color:var(--text-muted)}
+.cx-call-media{position:relative;min-height:240px;max-height:65dvh;display:grid;grid-template-columns:1fr 1fr;gap:8px;overflow:hidden;border-radius:14px;background:#020617}
+.cx-call-media video{width:100%;height:100%;max-height:60dvh;object-fit:cover;border-radius:10px;background:#0f172a}
+#cx-remote-media{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+#cx-remote-audio{position:absolute;width:1px;height:1px;overflow:hidden}
+.cx-call-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin-top:14px}
+.cx-call-actions button{padding:11px 18px;border:1px solid var(--border-subtle);border-radius:999px;background:var(--bg-hover);color:var(--text-primary);font-weight:700;cursor:pointer}
+.cx-call-actions .cx-call-accept{background:#16a34a;color:#fff;border-color:#16a34a}
+.cx-call-actions .cx-call-reject{background:#dc2626;color:#fff;border-color:#dc2626}
+@media(max-width:600px){.cx-call-media{grid-template-columns:1fr;min-height:180px}.cx-call-media video{max-height:42dvh}.cx-call-card{padding:12px}}
