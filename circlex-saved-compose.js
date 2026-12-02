@@ -64,6 +64,7 @@
         const url = await uploadImage(file, 'group-logos');
         await db.ref('groups/' + chat.chatId + '/photoURL').set(url);
         chat.photoURL = url; if (chat.rawGroup) chat.rawGroup.photoURL = url;
+        if (ChatListManager.groupsMap?.[chat.chatId]) ChatListManager.groupsMap[chat.chatId].photoURL = url;
         ChatManager.refreshHeaderPresence();
         ChatListManager.renderChatsList();
         showToast('Group logo সফলভাবে পরিবর্তন হয়েছে', 'success');
@@ -150,8 +151,8 @@
       if (navigator.clipboard?.read) {
         const items=await navigator.clipboard.read();
         for(const item of items) {
-          const type=item.types.find(t=>t.startsWith('image/'));
-          if(type) { const blob=await item.getType(type); return acceptPastedFile(new File([blob],'clipboard-image.'+(type.split('/')[1]||'png'),{type})); }
+          const type=item.types.find(t=>t.startsWith('image/') || t==='application/pdf' || t==='application/zip' || t==='application/octet-stream');
+          if(type) { const blob=await item.getType(type); const ext=(type.split('/')[1]||'bin').replace(/[^a-z0-9]/gi,''); return acceptPastedFile(new File([blob],'clipboard-attachment.'+ext,{type})); }
         }
       }
       const text=await navigator.clipboard.readText();
@@ -166,6 +167,8 @@
     MediaManager.selectedFile = file;
     MediaManager.showPreview(file);
     ensureMediaEditor();
+    const editTools=$('cx-media-edit-tools'); if(editTools){editTools.dataset.rotation='0';editTools.dataset.filter='none';}
+    const preview=$('media-preview-img'); if(preview){preview.style.transform='';preview.style.filter='';}
     showToast('Clipboard file preview-তে যোগ হয়েছে', 'success');
   }
 
