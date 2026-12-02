@@ -124,6 +124,14 @@
       }
       $("cx-call-status").textContent = isScreenShareTrack(track) ? "Already sharing a screen" : participant.identity + " connected";
     });
+    room.on(LivekitClient.RoomEvent.LocalTrackUnpublished, publication => {
+      if (publication?.source === LivekitClient.Track.Source.ScreenShare) {
+        screenShareEnabled = false;
+        $("cx-share-screen").classList.remove("hidden");
+        $("cx-stop-screen-share").classList.add("hidden");
+        $("cx-call-status").textContent = "Connected";
+      }
+    });
     room.on(LivekitClient.RoomEvent.TrackUnsubscribed, (track, publication, participant) => {
       track.detach().forEach(el => el.remove());
       const sid = publication?.trackSid;
