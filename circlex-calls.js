@@ -2,7 +2,7 @@
 (() => {
   const TOKEN_ENDPOINT = "https://circlex-livekit-server.onrender.com/token";
   const $ = id => document.getElementById(id);
-  let room = null, activeInvite = null, incomingInvite = null, ringtoneTimer = null, audioContext = null;
+  let room = null, activeInvite = null, incomingInvite = null, ringtoneTimer = null, audioContext = null, callAttempt = 0;
   let micEnabled = true, cameraEnabled = false, screenShareEnabled = false, callStartedAt = 0;
 
   function ensureUI() {
@@ -108,9 +108,10 @@
     try { if (document.fullscreenElement === el) await document.exitFullscreen(); else await el.requestFullscreen(); } catch (_) { showToast("Screen fullscreen চালু করা যায়নি", "error"); }
   }
 
-  async function connectRoom(roomName, video) {
+  async function connectRoom(roomName, video, attemptId = null) {
     if (!window.LivekitClient?.Room) throw new Error("Call SDK load হয়নি; পেজ reload করে চেষ্টা করুন");
     const credentials = await getRoomToken(roomName);
+    if (attemptId !== null && attemptId !== callAttempt) return;
     room = new LivekitClient.Room({ adaptiveStream: true, dynacast: true });
     room.on(LivekitClient.RoomEvent.TrackSubscribed, (track, publication, participant) => {
       const el = track.attach();
@@ -168,6 +169,7 @@
     });
     room.on(LivekitClient.RoomEvent.Disconnected, () => { if (room) { room = null; hideCall(); } });
     await room.connect(credentials.url, credentials.token);
+    if (attemptId !== null && attemptId !== callAttempt) { const cancelledRoom = room; room = null; await cancelledRoom.disconnect(); return; }
     await room.localParticipant.setMicrophoneEnabled(true);
     await room.localParticipant.setCameraEnabled(!!video);
     micEnabled = true; cameraEnabled = !!video;
@@ -189,6 +191,7 @@
   }
 
   async function startCall(video) {
+    const attemptId = ++callAttempt;
     const chat = currentChat(), uid = currentUid();
     if (!chat || !uid) return showToast("আগে একটি chat খুলুন", "error");
     if (room) return showToast("একটি call ইতিমধ্যে চলছে", "info");
@@ -207,9 +210,11 @@
       $("cx-active-actions").classList.add("hidden");
       $("cx-outgoing-actions").classList.remove("hidden");
       await Promise.all(recipients.map(target => db.ref("callInvites/" + target + "/" + callId).set(call)));
-      await connectRoom(chat.chatId, video);
+      await connectRoom(chat.chatId, video, attemptId);
+      if (attemptId !== callAttempt) return;
       showToast("Call শুরু হয়েছে", "success");
     } catch (e) {
+      if (attemptId !== callAttempt) return;
       await Promise.all(recipients.map(target => db.ref("callInvites/" + target + "/" + callId).remove().catch(() => {})));
       activeInvite = null; await hangup(); showToast(e.message || "Call শুরু করা যায়নি", "error");
     }
@@ -245,6 +250,7 @@
   }
   async function cancelOutgoingCall() {
     if (!activeInvite) return;
+    callAttempt++;
     await hangup();
     showToast("Call cancelled", "info");
   }
