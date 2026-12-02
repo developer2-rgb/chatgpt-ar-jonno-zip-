@@ -16,6 +16,7 @@ android {
 dependencies {
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-messaging")
+    implementation("androidx.core:core:1.15.0")
 }
 val copyCircleXTones by tasks.registering(Copy::class) {
     from(rootProject.projectDir.parentFile) {
