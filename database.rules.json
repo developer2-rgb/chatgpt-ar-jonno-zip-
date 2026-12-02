@@ -71,7 +71,7 @@
     "messages": {
       "$chatId": {
         ".read": "auth != null && (root.child('groups').child($chatId).child('members').child(auth.uid).exists() || root.child('userChats').child(auth.uid).child($chatId).exists())",
-        ".write": "auth != null && (root.child('groups').child($chatId).child('members').child(auth.uid).exists() || root.child('userChats').child(auth.uid).child($chatId).exists())"
+        ".write": "auth != null && ((root.child('groups').child($chatId).child('members').child(auth.uid).exists()) || (root.child('userChats').child(auth.uid).child($chatId).exists() && !root.child('blockedDirectChats').child($chatId).child('blockedBy').exists()))"
       }
     },
     "typing": {
@@ -131,6 +131,16 @@
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "blockedDirectChats": {
+      "$chatId": {
+        ".read": "auth != null && (root.child('userChats').child(auth.uid).child($chatId).exists() || data.child('blockedBy').child(auth.uid).exists())",
+        "blockedBy": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && (root.child('userChats').child(auth.uid).child($chatId).exists() || data.exists())"
+          }
+        }
       }
     }
   }
