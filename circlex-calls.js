@@ -2,7 +2,7 @@
 (() => {
   const TOKEN_ENDPOINT = "https://circlex-livekit-server.onrender.com/token";
   const $ = id => document.getElementById(id);
-  let room = null, activeInvite = null, incomingInvite = null, ringtoneTimer = null, audioContext = null;
+  let room = null, activeInvite = null, incomingInvite = null, ringtoneTimer = null, audioContext = null, callAttempt = 0;
   let micEnabled = true, cameraEnabled = false, screenShareEnabled = false, callStartedAt = 0;
 
   function ensureUI() {
@@ -16,12 +16,83 @@
 
     const modal = document.createElement("div");
     modal.id = "cx-call-modal"; modal.className = "cx-call-modal hidden";
-    modal.innerHTML = '<div class="cx-call-card"><div class="cx-call-top"><div class="cx-call-heading"><strong id="cx-call-title">CircleX Call</strong><span id="cx-call-status">Connecting…</span></div><div class="cx-window-actions"><button type="button" id="cx-call-minimize" title="Minimize">—</button><button type="button" id="cx-call-maximize" title="Maximize">□</button><button type="button" id="cx-call-fullscreen" title="Full screen">⛶</button></div></div><div id="cx-screen-stage" class="cx-screen-stage hidden"><div class="cx-screen-stage-head"><strong id="cx-screen-stage-label">Screen sharing</strong><button type="button" id="cx-screen-stage-fullscreen">Full screen</button></div><div id="cx-screen-stage-content"></div></div><div id="cx-call-media" class="cx-call-media"><div class="cx-local-tile"><video id="cx-local-video" autoplay playsinline muted></video><span>You</span></div><div id="cx-remote-media"></div><div id="cx-remote-audio"></div></div><div id="cx-incoming-actions" class="cx-call-actions hidden"><button type="button" id="cx-call-accept" class="cx-call-accept">Accept</button><button type="button" id="cx-call-reject" class="cx-call-reject">Decline</button></div><div id="cx-active-actions" class="cx-call-actions hidden"><button type="button" id="cx-toggle-mic">Mute</button><button type="button" id="cx-toggle-camera">Camera off</button><button type="button" id="cx-share-screen">Share screen</button><button type="button" id="cx-stop-screen-share" class="hidden">Stop sharing</button><button type="button" id="cx-hangup" class="cx-call-reject">End call</button></div></div>';
+    modal.innerHTML = '<div class="cx-call-card"><div class="cx-call-top"><div class="cx-call-heading"><strong id="cx-call-title">CircleX Call</strong><span id="cx-call-status">Connecting…</span></div><div class="cx-window-actions"><button type="button" id="cx-call-minimize" title="Minimize">—</button><button type="button" id="cx-call-maximize" title="Maximize">□</button><button type="button" id="cx-call-fullscreen" title="Full screen">⛶</button></div></div><div id="cx-screen-stage" class="cx-screen-stage hidden"><div class="cx-screen-stage-head"><strong id="cx-screen-stage-label">Screen sharing</strong><button type="button" id="cx-screen-stage-fullscreen">Full screen</button></div><div id="cx-screen-stage-content"></div></div><div id="cx-call-media" class="cx-call-media"><div class="cx-local-tile"><video id="cx-local-video" autoplay playsinline muted></video><span>You</span></div><div id="cx-remote-media"></div><div id="cx-remote-audio"></div></div><div id="cx-incoming-actions" class="cx-call-actions hidden"><button type="button" id="cx-call-accept" class="cx-call-accept">Accept</button><button type="button" id="cx-call-reject" class="cx-call-reject">Decline</button></div><div id="cx-outgoing-actions" class="cx-call-actions hidden"><button type="button" id="cx-call-cancel" class="cx-call-reject">Cancel call</button></div><div id="cx-active-actions" class="cx-call-actions hidden"><button type="button" id="cx-toggle-mic">Mute</button><button type="button" id="cx-toggle-camera">Camera off</button><button type="button" id="cx-share-screen">Share screen</button><button type="button" id="cx-stop-screen-share" class="hidden">Stop sharing</button><button type="button" id="cx-hangup" class="cx-call-reject">End call</button></div></div>';
     document.body.appendChild(modal);
+    // Drag the call window by its title area; resize from any edge/corner.
+    const card = modal.querySelector(".cx-call-card");
+    const heading = modal.querySelector(".cx-call-heading");
+    heading.style.cursor = "grab";
+    heading.style.touchAction = "none";
+    const resizeDirections = ["n","s","e","w","ne","nw","se","sw"];
+    resizeDirections.forEach(dir => {
+      const handle = document.createElement("div");
+      handle.className = "cx-resize-handle cx-resize-" + dir;
+      handle.dataset.direction = dir;
+      handle.setAttribute("aria-label", "Resize call window");
+      card.appendChild(handle);
+      handle.addEventListener("pointerdown", event => {
+        if (modal.classList.contains("cx-maximized") || document.fullscreenElement === modal) return;
+        event.preventDefault(); event.stopPropagation();
+        const rect = modal.getBoundingClientRect();
+        const startX = event.clientX, startY = event.clientY;
+        const start = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+        modal.style.left = start.left + "px"; modal.style.top = start.top + "px";
+        modal.style.right = "auto"; modal.style.bottom = "auto";
+        modal.classList.remove("cx-minimized");
+        handle.setPointerCapture(event.pointerId);
+        const move = e => {
+          const dx = e.clientX - startX, dy = e.clientY - startY;
+          let left = start.left, top = start.top, width = start.width, height = start.height;
+          if (dir.includes("e")) width = Math.max(280, start.width + dx);
+          if (dir.includes("s")) height = Math.max(280, start.height + dy);
+          if (dir.includes("w")) { width = Math.max(280, start.width - dx); left = start.left + start.width - width; }
+          if (dir.includes("n")) { height = Math.max(280, start.height - dy); top = start.top + start.height - height; }
+          width = Math.min(width, window.innerWidth);
+          height = Math.min(height, window.innerHeight);
+          left = Math.max(0, Math.min(left, window.innerWidth - width));
+          top = Math.max(0, Math.min(top, window.innerHeight - height));
+          modal.style.left = left + "px"; modal.style.top = top + "px";
+          modal.style.width = width + "px"; modal.style.height = height + "px";
+        };
+        const done = () => {
+          handle.removeEventListener("pointermove", move);
+          handle.removeEventListener("pointerup", done);
+          handle.removeEventListener("pointercancel", done);
+        };
+        handle.addEventListener("pointermove", move);
+        handle.addEventListener("pointerup", done);
+        handle.addEventListener("pointercancel", done);
+      });
+    });
+    heading.addEventListener("pointerdown", event => {
+      if (event.target.closest("button") || modal.classList.contains("cx-maximized") || document.fullscreenElement === modal) return;
+      event.preventDefault();
+      const rect = modal.getBoundingClientRect();
+      const startX = event.clientX, startY = event.clientY;
+      const offsetX = startX - rect.left, offsetY = startY - rect.top;
+      heading.setPointerCapture(event.pointerId);
+      heading.style.cursor = "grabbing";
+      const move = e => {
+        const left = Math.max(0, Math.min(window.innerWidth - rect.width, e.clientX - offsetX));
+        const top = Math.max(0, Math.min(window.innerHeight - Math.min(rect.height, window.innerHeight), e.clientY - offsetY));
+        modal.style.left = left + "px"; modal.style.top = top + "px";
+        modal.style.right = "auto"; modal.style.bottom = "auto";
+      };
+      const done = () => {
+        heading.style.cursor = "grab";
+        heading.removeEventListener("pointermove", move);
+        heading.removeEventListener("pointerup", done);
+        heading.removeEventListener("pointercancel", done);
+      };
+      heading.addEventListener("pointermove", move);
+      heading.addEventListener("pointerup", done);
+      heading.addEventListener("pointercancel", done);
+    });
     $("cx-audio-call").addEventListener("click", () => startCall(false));
     $("cx-video-call").addEventListener("click", () => startCall(true));
     $("cx-call-accept").addEventListener("click", acceptIncoming);
     $("cx-call-reject").addEventListener("click", rejectIncoming);
+    $("cx-call-cancel").addEventListener("click", cancelOutgoingCall);
     $("cx-hangup").addEventListener("click", hangup);
     $("cx-toggle-mic").addEventListener("click", toggleMic);
     $("cx-toggle-camera").addEventListener("click", toggleCamera);
@@ -42,11 +113,13 @@
   function hideCall() {
     $("cx-call-modal")?.classList.add("hidden");
     $("cx-incoming-actions")?.classList.add("hidden");
+    $("cx-outgoing-actions")?.classList.add("hidden");
     $("cx-active-actions")?.classList.add("hidden");
     $("cx-remote-media")?.replaceChildren();
     $("cx-screen-stage-content")?.replaceChildren();
     $("cx-screen-stage")?.classList.add("hidden");
     $("cx-call-modal")?.classList.remove("cx-minimized", "cx-maximized");
+    if ($("cx-call-modal")) { $("cx-call-modal").style.left = ""; $("cx-call-modal").style.top = ""; $("cx-call-modal").style.right = ""; $("cx-call-modal").style.bottom = ""; $("cx-call-modal").style.width = ""; $("cx-call-modal").style.height = ""; }
     $("cx-remote-audio")?.replaceChildren();
     const local = $("cx-local-video"); if(local) local.srcObject = null;
   }
@@ -106,9 +179,10 @@
     try { if (document.fullscreenElement === el) await document.exitFullscreen(); else await el.requestFullscreen(); } catch (_) { showToast("Screen fullscreen চালু করা যায়নি", "error"); }
   }
 
-  async function connectRoom(roomName, video) {
+  async function connectRoom(roomName, video, attemptId = null) {
     if (!window.LivekitClient?.Room) throw new Error("Call SDK load হয়নি; পেজ reload করে চেষ্টা করুন");
     const credentials = await getRoomToken(roomName);
+    if (attemptId !== null && attemptId !== callAttempt) return;
     room = new LivekitClient.Room({ adaptiveStream: true, dynacast: true });
     room.on(LivekitClient.RoomEvent.TrackSubscribed, (track, publication, participant) => {
       const el = track.attach();
@@ -166,6 +240,7 @@
     });
     room.on(LivekitClient.RoomEvent.Disconnected, () => { if (room) { room = null; hideCall(); } });
     await room.connect(credentials.url, credentials.token);
+    if (attemptId !== null && attemptId !== callAttempt) { const cancelledRoom = room; room = null; await cancelledRoom.disconnect(); return; }
     await room.localParticipant.setMicrophoneEnabled(true);
     await room.localParticipant.setCameraEnabled(!!video);
     micEnabled = true; cameraEnabled = !!video;
@@ -178,6 +253,7 @@
       }
     }
     $("cx-incoming-actions").classList.add("hidden");
+    $("cx-outgoing-actions").classList.add("hidden");
     $("cx-active-actions").classList.remove("hidden");
     $("cx-toggle-mic").textContent = "Mute";
     $("cx-toggle-camera").textContent = video ? "Camera off" : "Camera on";
@@ -186,6 +262,7 @@
   }
 
   async function startCall(video) {
+    const attemptId = ++callAttempt;
     const chat = currentChat(), uid = currentUid();
     if (!chat || !uid) return showToast("আগে একটি chat খুলুন", "error");
     if (room) return showToast("একটি call ইতিমধ্যে চলছে", "info");
@@ -199,11 +276,16 @@
     if (!recipients.length) return showToast("এই chat-এ অন্য member নেই", "error");
     try {
       activeInvite = { callId, recipients, chatId: chat.chatId };
-      await Promise.all(recipients.map(target => db.ref("callInvites/" + target + "/" + callId).set(call)));
       showCall(video ? "Video call" : "Voice call", "Calling…");
-      await connectRoom(chat.chatId, video);
+      $("cx-incoming-actions").classList.add("hidden");
+      $("cx-active-actions").classList.add("hidden");
+      $("cx-outgoing-actions").classList.remove("hidden");
+      await Promise.all(recipients.map(target => db.ref("callInvites/" + target + "/" + callId).set(call)));
+      await connectRoom(chat.chatId, video, attemptId);
+      if (attemptId !== callAttempt) return;
       showToast("Call শুরু হয়েছে", "success");
     } catch (e) {
+      if (attemptId !== callAttempt) return;
       await Promise.all(recipients.map(target => db.ref("callInvites/" + target + "/" + callId).remove().catch(() => {})));
       activeInvite = null; await hangup(); showToast(e.message || "Call শুরু করা যায়নি", "error");
     }
@@ -237,6 +319,13 @@
       incomingInvite = null;
     } catch (e) { showToast(e.message || "Call join করা যায়নি", "error"); await rejectIncoming(); }
   }
+  async function cancelOutgoingCall() {
+    if (!activeInvite) return;
+    callAttempt++;
+    await hangup();
+    showToast("Call cancelled", "info");
+  }
+
   async function rejectIncoming() {
     stopRingtone();
     if (incomingInvite) await db.ref("callInvites/" + currentUid() + "/" + incomingInvite.key).remove().catch(() => {});
