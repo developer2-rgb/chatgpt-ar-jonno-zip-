@@ -68,6 +68,7 @@
     const playTone=tone=>{stopTone();if(tone==='silent')return;try{cxTonePreview=new Audio(tone==='default'?'':toneSource(tone));if(tone==='default')return;cxTonePreview.loop=true;cxTonePreview.volume=.85;cxTonePreview.play().catch(()=>showToast('Test sound চালু করা যায়নি','error'));}catch(e){showToast('Test sound চালু করা যায়নি','error');}};
     const saveTones=()=>{localStorage.setItem('cx_call_ringtone',$('cx-call-ringtone').value);localStorage.setItem('cx_notification_ringtone',$('cx-notification-ringtone').value);if(window.CircleXNative?.setRingtonePreferences)window.CircleXNative.setRingtonePreferences($('cx-call-ringtone').value,$('cx-notification-ringtone').value);};
     $('cx-call-ringtone').onchange=saveTones; $('cx-notification-ringtone').onchange=saveTones;
+    saveTones();
     $('cx-test-call-tone').onclick=()=>playTone($('cx-call-ringtone').value);
     $('cx-test-notification-tone').onclick=()=>playTone($('cx-notification-ringtone').value);
     $('cx-stop-call-tone').onclick=stopTone; $('cx-stop-notification-tone').onclick=stopTone;
