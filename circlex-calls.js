@@ -44,9 +44,9 @@
           const dx = e.clientX - startX, dy = e.clientY - startY;
           let left = start.left, top = start.top, width = start.width, height = start.height;
           if (dir.includes("e")) width = Math.max(280, start.width + dx);
-          if (dir.includes("s")) height = Math.max(180, start.height + dy);
+          if (dir.includes("s")) height = Math.max(280, start.height + dy);
           if (dir.includes("w")) { width = Math.max(280, start.width - dx); left = start.left + start.width - width; }
-          if (dir.includes("n")) { height = Math.max(180, start.height - dy); top = start.top + start.height - height; }
+          if (dir.includes("n")) { height = Math.max(280, start.height - dy); top = start.top + start.height - height; }
           width = Math.min(width, window.innerWidth);
           height = Math.min(height, window.innerHeight);
           left = Math.max(0, Math.min(left, window.innerWidth - width));
