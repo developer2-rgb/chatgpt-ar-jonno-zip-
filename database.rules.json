@@ -1,0 +1,49 @@
+{
+  "rules": {
+    "users": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && (auth.uid === $uid || auth.token.email === 'iononto2012@gmail.com')",
+        "isPremium": {
+          ".validate": "newData.val() === data.val() || auth.token.email === 'iononto2012@gmail.com'"
+        },
+        "tier": {
+          ".validate": "newData.val() === data.val() || auth.token.email === 'iononto2012@gmail.com'"
+        },
+        "role": {
+          ".validate": "newData.val() === data.val() || auth.token.email === 'iononto2012@gmail.com'"
+        },
+        "bannerURL": {
+          ".validate": "!newData.exists() || root.child('users').child($uid).child('isPremium').val() === true || auth.token.email === 'iononto2012@gmail.com'"
+        }
+      }
+    },
+    "premiumRequests": {
+      ".read": "auth != null && auth.token.email === 'iononto2012@gmail.com'",
+      "$requestId": {
+        ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || auth.token.email === 'iononto2012@gmail.com')",
+        ".validate": "newData.hasChildren(['uid','email','method','senderNumber','transactionId','status','createdAt'])",
+        "status": {
+          ".validate": "newData.val() === 'pending' || auth.token.email === 'iononto2012@gmail.com'"
+        }
+      }
+    },
+    "groups": {
+      ".read": "auth != null",
+      "$groupId": {
+        ".write": "auth != null && ((!data.exists() && newData.child('createdBy').val() === auth.uid && newData.child('ownerUid').val() === auth.uid) || data.child('members').child(auth.uid).val() === 'owner' || data.child('members').child(auth.uid).val() === 'admin')",
+        "createdBy": {
+          ".validate": "newData.val() === data.val() || (!data.exists() && newData.val() === auth.uid)"
+        },
+        "ownerUid": {
+          ".validate": "newData.val() === data.val() || (!data.exists() && newData.val() === auth.uid)"
+        },
+        "members": {
+          "$memberUid": {
+            ".validate": "($memberUid === data.parent().parent().child('ownerUid').val() && newData.val() === 'owner') || ($memberUid !== data.parent().parent().child('ownerUid').val() && (!newData.exists() || newData.val() === 'admin' || newData.val() === 'member'))"
+          }
+        }
+      }
+    }
+  }
+}

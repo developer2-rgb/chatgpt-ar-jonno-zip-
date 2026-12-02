@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CircleX — Private Squad Chat</title>
+  <!-- App Icon -->
+  <link rel="icon" href="logo.png" />
+
+  <!-- Stylesheets -->
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/animations.css" />
+
+  <!-- Firebase Compat SDKs (v10.12.2) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+</head>
+<body class="dark-theme" data-app="CircleX" data-db-mode="both">
+  <!-- Global Toast / Alert Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- =========================================================
+       1. AUTHENTICATION VIEW (Login / Signup)
+       ========================================================= -->
+  <section id="auth-view" class="auth-view active">
+    <div class="auth-card neu-card">
+      <div class="brand-header">
+        <div class="brand-logo" aria-hidden="true">CX</div>
+        <h1 class="brand-title">CircleX</h1>
+        <p class="brand-subtitle">Private Squad &amp; Real-Time Chat</p>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" id="tab-login" class="auth-tab active" data-mode="login" role="tab">লগইন</button>
+        <button type="button" id="tab-signup" class="auth-tab" data-mode="signup" role="tab">অ্যাকাউন্ট খুলুন</button>
+      </div>
+
+      <form id="auth-form" class="auth-form" novalidate>
+        <div id="signup-name-group" class="input-group hidden">
+          <label for="auth-name">তোমার নাম (ডিসপ্লে নেম)</label>
+          <input type="text" id="auth-name" placeholder="যেমন: অনন্ত / আকাশ" autocomplete="name" />
+        </div>
+
+        <div class="input-group">
+          <label for="auth-email">ইমেইল</label>
+          <input type="email" id="auth-email" placeholder="friend@circlex.app" required autocomplete="email" />
+        </div>
+
+        <div class="input-group">
+          <label for="auth-password">পাসওয়ার্ড</label>
+          <div class="password-field"><input type="password" id="auth-password" placeholder="কমপক্ষে ৬ অক্ষর" required autocomplete="current-password" /><button type="button" id="toggle-password-visibility" class="password-eye" aria-label="পাসওয়ার্ড দেখান">◉</button></div>
+          <button type="button" id="forgot-password-btn" class="text-action">পাসওয়ার্ড ভুলে গেছেন?</button>
+        </div>
+
+        <button type="submit" id="auth-submit-btn" class="btn-primary rainbow-hover">
+          প্রবেশ করুন
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       2. MAIN MESSAGING APP SHELL
+       ========================================================= -->
+  <div id="app-view" class="app-shell hidden">
+    <!-- Left Sidebar -->
+    <aside id="sidebar" class="sidebar">
+      <header class="sidebar-header">
+        <div class="current-user-box" id="open-profile-btn" title="প্রোফাইল ও স্ট্যাটাস সেটিংস">
+          <div class="avatar-wrapper">
+            <img id="my-avatar" src="" alt="My Avatar" class="avatar hidden" />
+            <div id="my-avatar-fallback" class="avatar-fallback">CX</div>
+            <span id="my-online-dot" class="status-dot online"></span>
+          </div>
+          <div class="user-meta">
+            <div class="name-tier-row">
+              <h2 id="my-display-name">Loading...</h2>
+              <span id="user-tier-badge" class="tier-badge free">Free User</span>
+            </div>
+            <span id="my-status-text" class="status-label">Online</span>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button type="button" id="three-dot-menu-btn" class="icon-btn" title="মেনু">⋮</button>
+        </div>
+
+        <!-- Header Three-Dot Dropdown Menu -->
+        <div id="header-three-dot-menu" class="three-dot-dropdown hidden" role="menu">
+          <button type="button" id="menu-create-group-btn" class="group-menu-item" role="menuitem">👥 Create New Group</button>
+          <button type="button" id="menu-add-contact-btn" class="group-menu-item" role="menuitem">➕ Add New Contact</button>
+          <button type="button" id="menu-change-theme-btn" class="group-menu-item" role="menuitem">🎨 Change Theme</button>
+          <button type="button" id="menu-linked-device-btn" class="group-menu-item" role="menuitem">📱 Linked Device</button>
+          <button type="button" id="menu-light-dark-btn" class="group-menu-item" role="menuitem">🌓 Light / Dark</button>
+          <button type="button" id="menu-premium-btn" class="group-menu-item" role="menuitem">👑 Purchase Premium Access</button>
+          <button type="button" id="menu-about-btn" class="group-menu-item" role="menuitem">ℹ️ About This App</button>
+          <button type="button" id="menu-logout-btn" class="group-menu-item danger" role="menuitem">🚪 Log Out</button>
+        </div>
+      </header>
+
+      <div class="search-bar-wrap">
+        <input
+          type="search"
+          id="chat-search-input"
+          class="search-input"
+          placeholder="ফ্রেন্ড, গ্রুপ বা চ্যাট খুঁজুন..."
+          autocomplete="off"
+        />
+      </div>
+
+      <nav class="sidebar-tabs" aria-label="Chat navigation">
+        <button type="button" class="side-tab active" data-tab="chats">চ্যাটস</button>
+        <button type="button" class="side-tab" data-tab="friends">
+          স্কোয়াড মেম্বার <span id="online-count-badge" class="online-pill">0</span>
+        </button>
+      </nav>
+
+      <!-- Recent Chats List -->
+      <div id="chat-list-container" class="list-container"></div>
+
+      <!-- All Squad Members List -->
+      <div id="friends-list-container" class="list-container hidden"></div>
+
+      <!-- Blocked Chats List -->
+      <div id="blocked-list-container" class="list-container hidden"></div>
+
+      <!-- Settings Panel -->
+      <div id="settings-panel-container" class="settings-panel hidden">
+        <div class="settings-card">
+          <h4>CircleX Settings</h4>
+          <p class="settings-sub">ডাটাবেস মোড: <strong>RTDB + Cloud Firestore (Hybrid)</strong></p>
+
+          <button type="button" id="settings-profile-btn" class="settings-action-btn">
+            👤 প্রোফাইল ও স্ট্যাটাস এডিট করুন
+          </button>
+
+          <button type="button" id="settings-clear-blocked-btn" class="settings-action-btn danger">
+            🔓 সব ব্লকড গ্রুপ আনব্লক করুন
+          </button>
+        </div>
+
+        <!-- Admin Panel (Visible Only When Logged In as iononto2012@gmail.com) -->
+        <div id="admin-premium-panel" class="settings-card hidden" style="margin-top: 12px;">
+          <h4>👑 Admin Panel — Premium Review</h4>
+          <p class="settings-sub">ইউজারের প্রিমিয়াম রিকোয়েস্ট রিভিউ করে Free বা Premium করুন।</p>
+          <div id="admin-users-list" class="admin-users-list"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Navigation Bar (Chat / Blocked Chat / Setting) -->
+      <nav id="bottom-nav-bar" class="bottom-nav-bar" aria-label="Primary sections">
+        <button type="button" class="bottom-nav-btn active" data-nav="chat">
+          <span class="bottom-nav-icon">💬</span>
+          <span class="bottom-nav-label">Chat</span>
+        </button>
+
+        <button type="button" class="bottom-nav-btn" data-nav="blocked">
+          <span class="bottom-nav-icon">🚫</span>
+          <span class="bottom-nav-label">Blocked Chat</span>
+        </button>
+
+        <button type="button" class="bottom-nav-btn" data-nav="setting">
+          <span class="bottom-nav-icon">⚙️</span>
+          <span class="bottom-nav-label">Setting</span>
+        </button>
+      </nav>
+    </aside>
+
+    <!-- Main Chat Area -->
+    <main id="chat-panel" class="chat-panel">
+      <!-- Empty Placeholder State -->
+      <div id="empty-chat-state" class="empty-state">
+        <div class="brand-logo large">CX</div>
+        <h3>CircleX-এ স্বাগতম</h3>
+        <p>বাম পাশ থেকে কোনো ফ্রেন্ড বা স্কোয়াড গ্রুপ সিলেক্ট করে রিয়েল-টাইম আড্ডা শুরু করো।</p>
+      </div>
+
+      <!-- Active Chat Container -->
+      <div id="active-chat-container" class="active-chat hidden">
+        <!-- Active Chat Header -->
+        <header class="chat-header">
+          <button type="button" id="back-to-list-btn" class="icon-btn mobile-only" title="ফিরে যান">←</button>
+
+          <div class="chat-peer-info" id="open-chat-info-trigger">
+            <div class="avatar-wrapper">
+              <img id="peer-avatar" src="" alt="Peer Avatar" class="avatar hidden" />
+              <div id="peer-avatar-fallback" class="avatar-fallback">U</div>
+              <span id="peer-online-dot" class="status-dot offline"></span>
+            </div>
+            <div>
+              <h3 id="peer-name">Select Chat</h3>
+              <p id="peer-presence-text" class="peer-sub">Offline</p>
+            </div>
+          </div>
+
+          <div class="chat-header-actions">
+            <button type="button" id="chat-info-btn" class="icon-btn" title="চ্যাট ও মেম্বার তথ্য">ⓘ</button>
+          </div>
+        </header>
+
+        <!-- Messages Stream -->
+        <div id="messages-container" class="messages-container" role="log" aria-live="polite"></div>
+
+        <!-- Typing Indicator -->
+        <div id="typing-indicator" class="typing-indicator hidden">
+          <span class="typing-dots"><i></i><i></i><i></i></span>
+          <span id="typing-text">কেউ টাইপ করছে...</span>
+        </div>
+
+        <!-- Reply / Edit Action Preview Bar -->
+        <div id="action-preview-bar" class="action-preview-bar hidden">
+          <div class="preview-content">
+            <span id="action-preview-label" class="preview-label">Replying to</span>
+            <p id="action-preview-text" class="preview-text"></p>
+          </div>
+          <button type="button" id="cancel-action-btn" class="icon-btn small" title="বাতিল করুন">✕</button>
+        </div>
+
+        <!-- Media / Attachment Preview Bar -->
+        <div id="media-preview-bar" class="media-preview-bar hidden">
+          <img id="media-preview-img" src="" alt="Preview" class="hidden" />
+          <span id="media-preview-name">attachment</span>
+          <button type="button" id="cancel-media-btn" class="icon-btn small" title="ফাইল সরান">✕</button>
+        </div>
+
+        <!-- Voice Recording Status Bar -->
+        <div id="voice-recording-bar" class="voice-recording-bar hidden">
+          <span class="rec-dot"></span>
+          <span id="voice-timer-text">রেকর্ডিং চলছে... 00:00</span>
+          <div class="voice-bar-actions">
+            <button type="button" id="cancel-voice-btn" class="icon-btn small" title="বাতিল">✕</button>
+            <button type="button" id="send-voice-btn" class="icon-btn small" title="ভয়েস পাঠান">➤</button>
+          </div>
+        </div>
+
+        <!-- Attachment Source Popup (Camera vs Gallery) -->
+        <div id="attach-popup" class="attach-popup hidden">
+          <button type="button" id="pick-camera-btn" class="attach-option">📷 ক্যামেরা ওপেন করুন</button>
+          <button type="button" id="pick-gallery-btn" class="attach-option">🖼️ গ্যালারি / ফাইল</button>
+        </div>
+
+        <!-- Message Input Bar -->
+        <footer class="message-input-bar">
+          <button type="button" id="emoji-toggle-btn" class="icon-btn" title="ইমোজি">☺</button>
+
+          <button type="button" id="attach-toggle-btn" class="icon-btn" title="ছবি বা ফাইল যুক্ত করুন">📎</button>
+          <input type="file" id="media-file-input" class="hidden" accept="image/*,audio/*,.pdf,.zip,.txt" />
+
+          <textarea
+            id="message-input"
+            rows="1"
+            placeholder="মেসেজ লেখো..."
+            autocomplete="off"
+          ></textarea>
+
+          <button type="button" id="voice-record-btn" class="icon-btn" title="ভয়েস নোট রেকর্ড করুন">🎙</button>
+          <button type="button" id="send-message-btn" class="btn-send rainbow-hover" title="মেসেজ পাঠান">➤</button>
+        </footer>
+
+        <!-- Mega Emoji Picker -->
+        <div id="emoji-picker" class="emoji-picker hidden">
+          <span>😀</span><span>😃</span><span>😄</span><span>😁</span><span>😆</span><span>😅</span><span>🤣</span><span>😂</span><span>🙂</span><span>🙃</span><span>😉</span><span>😊</span><span>😇</span><span>🥰</span><span>😍</span><span>🤩</span><span>😘</span><span>😗</span><span>😚</span><span>😙</span><span>🥲</span><span>😋</span><span>😛</span><span>😜</span><span>🤪</span><span>😝</span><span>🤑</span><span>🤗</span><span>🤭</span><span>🤫</span><span>🤔</span><span>🤐</span><span>🤨</span><span>😐</span><span>😑</span><span>😶</span><span>😏</span><span>😒</span><span>🙄</span><span>😬</span><span>🤥</span><span>😌</span><span>😔</span><span>😪</span><span>🤤</span><span>😴</span><span>😷</span><span>🤒</span><span>🤕</span><span>🤢</span><span>🤮</span><span>🤧</span><span>🥵</span><span>🥶</span><span>🥴</span><span>😵</span><span>🤯</span><span>🤠</span><span>🥳</span><span>🥸</span><span>😎</span><span>🤓</span><span>🧐</span><span>😕</span><span>😟</span><span>🙁</span><span>☹️</span><span>😮</span><span>😯</span><span>😲</span><span>😳</span><span>🥺</span><span>😦</span><span>😧</span><span>😨</span><span>😰</span><span>😥</span><span>😢</span><span>😭</span><span>😱</span><span>😖</span><span>😣</span><span>😞</span><span>😓</span><span>😩</span><span>😫</span><span>🥱</span><span>😤</span><span>😡</span><span>😠</span><span>🤬</span><span>😈</span><span>👿</span><span>💀</span><span>☠️</span><span>💩</span><span>🤡</span><span>👹</span><span>👺</span><span>👻</span><span>👽</span><span>👾</span><span>🤖</span>
+          <span>👋</span><span>🤚</span><span>🖐️</span><span>✋</span><span>🖖</span><span>👌</span><span>🤌</span><span>🤏</span><span>✌️</span><span>🤞</span><span>🤟</span><span>🤘</span><span>🤙</span><span>👈</span><span>👉</span><span>👆</span><span>👇</span><span>☝️</span><span>👍</span><span>👎</span><span>✊</span><span>👊</span><span>🤛</span><span>🤜</span><span>👏</span><span>🙌</span><span>👐</span><span>🤲</span><span>🤝</span><span>🙏</span><span>✍️</span><span>💅</span><span>🤳</span><span>💪</span><span>🦾</span><span>🧠</span><span>👀</span><span>👁️</span>
+          <span>❤️</span><span>🧡</span><span>💛</span><span>💚</span><span>💙</span><span>💜</span><span>🖤</span><span>🤍</span><span>🤎</span><span>💔</span><span>❣️</span><span>💕</span><span>💞</span><span>💓</span><span>💗</span><span>💖</span><span>💘</span><span>💝</span><span>💟</span><span>☮️</span><span>✝️</span><span>☪️</span><span>🕉️</span><span>☸️</span><span>✡️</span><span>🔯</span><span>🕎</span><span>☯️</span><span>💯</span><span>💢</span><span>💥</span><span>💫</span><span>💦</span><span>💨</span><span>🕳️</span><span>💣</span><span>💬</span><span>💤</span>
+          <span>🐶</span><span>🐱</span><span>🐭</span><span>🐹</span><span>🐰</span><span>🦊</span><span>🐻</span><span>🐼</span><span>🐨</span><span>🐯</span><span>🦁</span><span>🐮</span><span>🐷</span><span>🐸</span><span>🐵</span><span>🙈</span><span>🙉</span><span>🙊</span><span>🐔</span><span>🐧</span><span>🐦</span><span>🐤</span><span>🦅</span><span>🦉</span><span>🦇</span><span>🐺</span><span>🐗</span><span>🐴</span><span>🦄</span><span>🐝</span><span>🦋</span><span>🐌</span><span>🐞</span><span>🐢</span><span>🐍</span><span>🦎</span><span>🦖</span><span>🦕</span><span>🐙</span><span>🦑</span><span>🦐</span><span>🦞</span><span>🦀</span><span>🐡</span><span>🐠</span><span>🐟</span><span>🐬</span><span>🐳</span><span>🐋</span><span>🦈</span><span>🐊</span><span>🐅</span><span>🐆</span><span>🦓</span><span>🦍</span><span>🦧</span><span>🐘</span><span>🦛</span><span>🦏</span><span>🐪</span><span>🐫</span><span>🦒</span><span>🦘</span><span>🐃</span><span>🐂</span><span>🐄</span><span>🐎</span><span>🐖</span><span>🐏</span><span>🐑</span><span>🦙</span><span>🐐</span><span>🦌</span><span>🐕</span><span>🐩</span><span>🦮</span><span>🐈</span><span>🐓</span><span>🦃</span><span>🦚</span><span>🦜</span><span>🦢</span><span>🦩</span><span>🕊️</span><span>🐇</span><span>🦝</span><span>🦨</span><span>🦡</span><span>🦦</span><span>🦥</span><span>🐁</span><span>🐀</span><span>🐿️</span><span>🦔</span>
+          <span>💐</span><span>🌸</span><span>💮</span><span>🏵️</span><span>🌹</span><span>🥀</span><span>🌺</span><span>🌻</span><span>🌼</span><span>🌷</span><span>🌱</span><span>🌲</span><span>🌳</span><span>🌴</span><span>🌵</span><span>🌾</span><span>🌿</span><span>☘️</span><span>🍀</span><span>🍁</span><span>🍂</span><span>🍃</span><span>🌍</span><span>🌎</span><span>🌏</span><span>🌑</span><span>🌒</span><span>🌓</span><span>🌔</span><span>🌕</span><span>🌖</span><span>🌗</span><span>🌘</span><span>🌙</span><span>🌚</span><span>🌛</span><span>🌜</span><span>☀️</span><span>🌝</span><span>🌞</span><span>⭐</span><span>🌟</span><span>🌠</span><span>☁️</span><span>⛅</span><span>⛈️</span><span>🌤️</span><span>🌥️</span><span>🌦️</span><span>🌧️</span><span>🌨️</span><span>🌩️</span><span>🌪️</span><span>🌫️</span><span>🌬️</span><span>🌈</span><span>☂️</span><span>☔</span><span>⚡</span><span>❄️</span><span>☃️</span><span>⛄</span><span>☄️</span><span>🔥</span><span>💧</span><span>🌊</span>
+          <span>🍏</span><span>🍎</span><span>🍐</span><span>🍊</span><span>🍋</span><span>🍌</span><span>🍉</span><span>🍇</span><span>🍓</span><span>🫐</span><span>🍈</span><span>🍒</span><span>🍑</span><span>🥭</span><span>🍍</span><span>🥥</span><span>🥝</span><span>🍅</span><span>🍆</span><span>🥑</span><span>🥦</span><span>🥬</span><span>🥒</span><span>🌶️</span><span>🫑</span><span>🌽</span><span>🥕</span><span>🫒</span><span>🧄</span><span>🧅</span><span>🥔</span><span>🍠</span><span>🥐</span><span>🥯</span><span>🍞</span><span>🥖</span><span>🥨</span><span>🧀</span><span>🥚</span><span>🍳</span><span>🧈</span><span>🥞</span><span>🧇</span><span>🥓</span><span>🥩</span><span>🍗</span><span>🍖</span><span>🌭</span><span>🍔</span><span>🍟</span><span>🍕</span><span>🥪</span><span>🥙</span><span>🧆</span><span>🌮</span><span>🌯</span><span>🥗</span><span>🥘</span><span>🍝</span><span>🍜</span><span>🍲</span><span>🍛</span><span>🍣</span><span>🍱</span><span>🥟</span><span>🍤</span><span>🍙</span><span>🍚</span><span>🍘</span><span>🍥</span><span>🥠</span><span>🍢</span><span>🍡</span><span>🍧</span><span>🍨</span><span>🍦</span><span>🥧</span><span>🧁</span><span>🍰</span><span>🎂</span><span>🍮</span><span>🍭</span><span>🍬</span><span>🍫</span><span>🍿</span><span>🍩</span><span>🍪</span><span>🌰</span><span>🥜</span><span>🍯</span><span>🥛</span><span>🍼</span><span>☕</span><span>🍵</span><span>🧃</span><span>🥤</span><span>🧋</span><span>🍶</span><span>🍺</span><span>🍻</span><span>🥂</span><span>🍷</span><span>🥃</span><span>🍸</span><span>🍹</span><span>🧉</span><span>🍾</span>
+          <span>⚽</span><span>🏀</span><span>🏈</span><span>⚾</span><span>🥎</span><span>🎾</span><span>🏐</span><span>🏉</span><span>🥏</span><span>🎱</span><span>🪀</span><span>🏓</span><span>🏸</span><span>🏒</span><span>🏑</span><span>🥍</span><span>🏏</span><span>🪃</span><span>🥅</span><span>⛳</span><span>🪁</span><span>🏹</span><span>🎣</span><span>🤿</span><span>🥊</span><span>🥋</span><span>🎽</span><span>🛹</span><span>🛼</span><span>🛷</span><span>⛸️</span><span>🥌</span><span>🎿</span><span>⛷️</span><span>🏂</span><span>🪂</span><span>🏋️</span><span>🤼</span><span>🤸</span><span>⛹️</span><span>🤺</span><span>🤾</span><span>🏌️</span><span>🏇</span><span>🧘</span><span>🏄</span><span>🏊</span><span>🤽</span><span>🚣</span><span>🧗</span><span>🚵</span><span>🚴</span><span>🏆</span><span>🥇</span><span>🥈</span><span>🥉</span><span>🏅</span><span>🎖️</span><span>🏵️</span><span>🎗️</span><span>🎫</span><span>🎟️</span><span>🎪</span><span>🤹</span><span>🎭</span><span>🩰</span><span>🎨</span><span>🎬</span><span>🎤</span><span>🎧</span><span>🎼</span><span>🎹</span><span>🥁</span><span>🎷</span><span>🎺</span><span>🎸</span><span>🪕</span><span>🎻</span><span>🎲</span><span>♟️</span><span>🎯</span><span>🎳</span><span>🎮</span><span>🎰</span><span>🧩</span>
+          <span>🚗</span><span>🚕</span><span>🚙</span><span>🚌</span><span>🚎</span><span>🏎️</span><span>🚓</span><span>🚑</span><span>🚒</span><span>🚐</span><span>🛻</span><span>🚚</span><span>🚛</span><span>🚜</span><span>🦯</span><span>🦽</span><span>🦼</span><span>🛴</span><span>🚲</span><span>🛵</span><span>🏍️</span><span>🛺</span><span>🚨</span><span>🚔</span><span>🚍</span><span>🚘</span><span>🚖</span><span>🚡</span><span>🚠</span><span>🚟</span><span>🚃</span><span>🚋</span><span>🚞</span><span>🚝</span><span>🚄</span><span>🚅</span><span>🚈</span><span>🚂</span><span>🚆</span><span>🚇</span><span>🚊</span><span>🚉</span><span>✈️</span><span>🛫</span><span>🛬</span><span>🛩️</span><span>💺</span><span>🛰️</span><span>🚀</span><span>🛸</span><span>🚁</span><span>🛶</span><span>⛵</span><span>🚤</span><span>🛥️</span><span>🛳️</span><span>⛴️</span><span>🚢</span><span>⚓</span><span>⛽</span><span>🚧</span><span>🚦</span><span>🚥</span><span>🚏</span><span>🗺️</span><span>🗿</span><span>🗽</span><span>🗼</span><span>🏰</span><span>🏯</span><span>🏟️</span><span>🎡</span><span>🎢</span><span>🎠</span><span>⛲</span><span>⛱️</span><span>🏖️</span><span>🏝️</span><span>🏜️</span><span>🌋</span><span>⛰️</span><span>🏔️</span><span>🗻</span><span>🏕️</span><span>⛺</span><span>🏠</span><span>🏡</span><span>🏘️</span><span>🏚️</span><span>🏗️</span><span>🏭</span><span>🏢</span><span>🏬</span><span>🏣</span><span>🏤</span><span>🏥</span><span>🏦</span><span>🏨</span><span>🏪</span><span>🏫</span><span>🏩</span><span>💒</span><span>🏛️</span><span>⛪</span><span>🕌</span><span>🕍</span><span>🛕</span><span>🕋</span>
+          <span>⌚</span><span>📱</span><span>📲</span><span>💻</span><span>⌨️</span><span>🖥️</span><span>🖨️</span><span>🖱️</span><span>🖲️</span><span>🕹️</span><span>🗜️</span><span>💽</span><span>💾</span><span>💿</span><span>📀</span><span>📼</span><span>📷</span><span>📸</span><span>📹</span><span>🎥</span><span>📽️</span><span>🎞️</span><span>📞</span><span>☎️</span><span>📟</span><span>📠</span><span>📺</span><span>📻</span><span>🎙️</span><span>🎚️</span><span>🎛️</span><span>🧭</span><span>⏱️</span><span>⏲️</span><span>⏰</span><span>🕰️</span><span>⌛</span><span>⏳</span><span>📡</span><span>🔋</span><span>🔌</span><span>💡</span><span>🔦</span><span>🕯️</span><span>🪔</span><span>🧯</span><span>🛢️</span><span>💸</span><span>💵</span><span>💴</span><span>💶</span><span>💷</span><span>🪙</span><span>💰</span><span>💳</span><span>💎</span><span>⚖️</span><span>🪜</span><span>🧰</span><span>🪛</span><span>🔧</span><span>🔨</span><span>⚒️</span><span>🛠️</span><span>⛏️</span><span>🪚</span><span>🔩</span><span>⚙️</span><span>🪤</span><span>🧱</span><span>⛓️</span><span>🧲</span><span>🔫</span><span>💣</span><span>🧨</span><span>🪓</span><span>🔪</span><span>🗡️</span><span>⚔️</span><span>🛡️</span><span>🚬</span><span>⚰️</span><span>🪦</span><span>⚱️</span><span>🏺</span><span>🔮</span><span>📿</span><span>🧿</span><span>💈</span><span>⚗️</span><span>🔭</span><span>🔬</span><span>🕳️</span><span>🩹</span><span>🩺</span><span>💊</span><span>💉</span><span>🩸</span><span>🧬</span><span>🦠</span><span>🧫</span><span>🧪</span><span>🌡️</span><span>🧹</span><span>🧺</span><span>🧻</span><span>🚽</span><span>🚰</span><span>🚿</span><span>🛁</span><span>🛀</span><span>🧼</span><span>🪥</span><span>🪒</span><span>🧽</span><span>🪣</span><span>🧴</span><span>🛎️</span><span>🔑</span><span>🗝️</span><span>🚪</span><span>🪑</span><span>🛋️</span><span>🛏️</span><span>🛌</span><span>🧸</span><span>🪆</span><span>🖼️</span><span>🪞</span><span>🪟</span><span>🛍️</span><span>🛒</span><span>🎁</span><span>🎈</span><span>🎏</span><span>🎀</span><span>🪄</span><span>🪅</span><span>🎊</span><span>🎉</span><span>🎎</span><span>🏮</span><span>🎐</span><span>🧧</span><span>✉️</span><span>📩</span><span>📨</span><span>📧</span><span>💌</span><span>📥</span><span>📤</span><span>📦</span><span>🏷️</span><span>🪧</span><span>📪</span><span>📫</span><span>📬</span><span>📭</span><span>📮</span><span>📯</span><span>📜</span><span>📃</span><span>📄</span><span>📑</span><span>🧾</span><span>📊</span><span>📈</span><span>📉</span><span>🗒️</span><span>🗓️</span><span>📆</span><span>📅</span><span>🗑️</span><span>📇</span><span>🗃️</span><span>🗳️</span><span>🗄️</span><span>📋</span><span>📁</span><span>📂</span><span>🗂️</span><span>🗞️</span><span>📰</span><span>📓</span><span>📔</span><span>📒</span><span>📕</span><span>📗</span><span>📘</span><span>📙</span><span>📚</span><span>📖</span><span>🔖</span><span>🧷</span><span>🔗</span><span>📎</span><span>🖇️</span><span>📐</span><span>📏</span><span>🧮</span><span>📌</span><span>📍</span><span>✂️</span><span>🖊️</span><span>🖋️</span><span>✒️</span><span>🖌️</span><span>🖍️</span><span>📝</span><span>✏️</span><span>🔍</span><span>🔎</span><span>🔏</span><span>🔐</span><span>🔒</span><span>🔓</span>
+          <span>✅</span><span>☑️</span><span>✔️</span><span>❌</span><span>❎</span><span>➕</span><span>➖</span><span>➗</span><span>✖️</span><span>♾️</span><span>💲</span><span>💱</span><span>™️</span><span>©️</span><span>®️</span><span>〰️</span><span>➰</span><span>➿</span><span>🔚</span><span>🔙</span><span>🔛</span><span>🔝</span><span>🔜</span><span>✔️</span><span>🔴</span><span>🟠</span><span>🟡</span><span>🟢</span><span>🔵</span><span>🟣</span><span>⚫</span><span>⚪</span><span>🟤</span><span>🔺</span><span>🔻</span><span>🔸</span><span>🔹</span><span>🔶</span><span>🔷</span><span>🔳</span><span>🔲</span><span>▪️</span><span>▫️</span><span>◾</span><span>◽</span><span>◼️</span><span>◻️</span><span>🟥</span><span>🟧</span><span>🟨</span><span>🟩</span><span>🟦</span><span>🟪</span><span>⬛</span><span>⬜</span><span>🟫</span><span>🔈</span><span>🔇</span><span>🔉</span><span>🔊</span><span>🔔</span><span>🔕</span><span>📣</span><span>📢</span><span>👁️‍🗨️</span><span>💭</span><span>🗯️</span><span>♠️</span><span>♣️</span><span>♥️</span><span>♦️</span><span>🃏</span><span>🎴</span><span>🀄</span><span>🏳️</span><span>🏴</span><span>🏁</span><span>🚩</span><span>🇧🇩</span>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Long-Press Group Context / Dropdown Menu -->
+  <div id="group-context-menu" class="group-context-menu hidden" role="menu">
+    <div id="group-menu-title" class="group-menu-header">Group Options</div>
+    <button type="button" id="ctx-left-group-btn" class="group-menu-item" role="menuitem">🚪 Left Group</button>
+    <button type="button" id="ctx-delete-group-btn" class="group-menu-item danger" role="menuitem">🗑️ Delete Group</button>
+    <button type="button" id="ctx-report-group-btn" class="group-menu-item" role="menuitem">🚩 Report Group</button>
+    <button type="button" id="ctx-block-group-btn" class="group-menu-item danger" role="menuitem">🚫 Block Group</button>
+  </div>
+
+  <!-- Long-Press Message Context / Dropdown Menu -->
+  <div id="message-context-menu" class="group-context-menu hidden" role="menu">
+    <div id="msg-menu-title" class="group-menu-header">Message Options</div>
+    <div class="msg-react-row">
+      <button type="button" class="msg-react-btn" data-emoji="👍">👍</button>
+      <button type="button" class="msg-react-btn" data-emoji="❤️">❤️</button>
+      <button type="button" class="msg-react-btn" data-emoji="😂">😂</button>
+      <button type="button" class="msg-react-btn" data-emoji="🔥">🔥</button>
+    </div>
+    <button type="button" id="ctx-msg-reply-btn" class="group-menu-item" role="menuitem">↩️ Reply</button>
+    <button type="button" id="ctx-msg-edit-btn" class="group-menu-item" role="menuitem">✏️ Edit</button>
+    <button type="button" id="ctx-msg-delete-btn" class="group-menu-item danger" role="menuitem">🗑️ Delete</button>
+  </div>
+
+  <!-- =========================================================
+       3. MODALS (Delete Choice, Add Contact, Info, Profile, Group, Camera)
+       ========================================================= -->
+
+  <!-- Delete For Me vs Delete For Everyone Modal -->
+  <div id="delete-choice-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="delete-choice-title">
+    <div class="modal-card neu-card delete-choice-card">
+      <div class="modal-header">
+        <h3 id="delete-choice-title">মেসেজ ডিলিট করুন</h3>
+        <button type="button" id="close-delete-choice-btn" class="icon-btn" title="বন্ধ করুন">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="delete-choice-sub">এই মেসেজটি কীভাবে ডিলিট করতে চাও?</p>
+        <button type="button" id="confirm-delete-for-me-btn" class="delete-option-btn">
+          🙈 Delete for me
+        </button>
+        <button type="button" id="confirm-delete-for-everyone-btn" class="delete-option-btn danger">
+          🗑️ Delete for everyone
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add New Contact Modal -->
+  <div id="add-contact-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="add-contact-title">
+    <div class="modal-card neu-card">
+      <div class="modal-header">
+        <h3 id="add-contact-title">Add New Contact</h3>
+        <button type="button" id="close-add-contact-btn" class="icon-btn" title="বন্ধ করুন">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="input-group">
+          <label for="new-contact-email">ফ্রেন্ডের ইমেইল</label>
+          <input type="email" id="new-contact-email" placeholder="friend@circlex.app" />
+        </div>
+        <button type="button" id="submit-add-contact-btn" class="btn-primary rainbow-hover">কন্টাক্টে যুক্ত করুন</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Info Modal (Linked Device / Purchase Premium / About This App) -->
+  <div id="feature-info-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="feature-info-title">
+    <div class="modal-card neu-card">
+      <div class="modal-header">
+        <h3 id="feature-info-title">CircleX</h3>
+        <button type="button" id="close-feature-info-btn" class="icon-btn" title="বন্ধ করুন">✕</button>
+      </div>
+      <div id="feature-info-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Profile & Status Modal -->
+  <div id="profile-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title">
+    <div class="modal-card neu-card">
+      <div class="modal-header">
+        <h3 id="profile-modal-title">প্রোফাইল ও স্ট্যাটাস</h3>
+        <button type="button" class="icon-btn close-modal" data-target="profile-modal" title="বন্ধ করুন">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="input-group">
+          <label for="profile-name-input">ডিসপ্লে নেম</label>
+          <input type="text" id="profile-name-input" placeholder="তোমার নাম" />
+        </div>
+        <div class="input-group">
+          <label for="profile-bio-input">বায়ো / মুড স্ট্যাটাস</label>
+          <input type="text" id="profile-bio-input" placeholder="যেমন: কোডিং করছি / গেমিং জোনে আছি" />
+        </div>
+        <div class="profile-media-row">
+          <button type="button" class="settings-action-btn" id="pick-profile-photo-btn">🖼️ Gallery থেকে Profile Picture</button>
+          <input type="file" id="profile-photo-file" accept="image/*" class="hidden" />
+        </div>
+        <div id="premium-banner-controls" class="input-group hidden">
+          <label>Premium Profile Banner</label>
+          <img id="profile-banner-preview" class="profile-banner-preview hidden" alt="Profile banner preview" />
+          <button type="button" class="settings-action-btn" id="pick-profile-banner-btn">🌌 Banner পরিবর্তন করুন</button>
+          <input type="file" id="profile-banner-file" accept="image/*" class="hidden" />
+        </div>
+        <button type="button" id="save-profile-btn" class="btn-primary rainbow-hover">সেভ করো</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create Group Modal -->
+  <div id="group-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="group-modal-title">
+    <div class="modal-card neu-card">
+      <div class="modal-header">
+        <h3 id="group-modal-title">নতুন স্কোয়াড গ্রুপ তৈরি</h3>
+        <button type="button" class="icon-btn close-modal" data-target="group-modal" title="বন্ধ করুন">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="input-group">
+          <label for="group-name-input">গ্রুপের নাম</label>
+          <input type="text" id="group-name-input" placeholder="যেমন: CircleX Squad" />
+        </div>
+        <div class="input-group">
+          <label for="group-description-input">গ্রুপ Description</label>
+          <textarea id="group-description-input" rows="3" placeholder="গ্রুপ সম্পর্কে লিখুন..."></textarea>
+        </div>
+        <div class="input-group">
+          <label>Group Logo</label>
+          <button type="button" id="pick-group-logo-btn" class="settings-action-btn">🖼️ Gallery থেকে Logo নির্বাচন</button>
+          <input type="file" id="group-logo-file" accept="image/*" class="hidden" />
+          <img id="group-logo-preview" class="group-logo-preview hidden" alt="Group logo preview" />
+        </div>
+        <div class="input-group">
+          <label>স্কোয়াড মেম্বার সিলেক্ট করো (ঐচ্ছিক)</label>
+          <div id="group-members-checklist" class="checklist-box"></div>
+        </div>
+        <label class="premium-permission-row"><input type="checkbox" id="group-only-admin-create" /> Only Admin Can Send Messages</label>
+        <button type="button" id="create-group-submit-btn" class="btn-primary rainbow-hover">গ্রুপ বানাও</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chat Info Modal -->
+  <div id="chat-info-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="chat-info-title">
+    <div class="modal-card neu-card">
+      <div class="modal-header">
+        <h3 id="chat-info-title">চ্যাট তথ্য</h3>
+        <button type="button" class="icon-btn close-modal" data-target="chat-info-modal" title="বন্ধ করুন">✕</button>
+      </div>
+      <div id="chat-info-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Premium purchase -->
+  <div id="premium-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card premium-modal-card">
+      <div class="modal-header"><h3>👑 CircleX Premium</h3><button type="button" class="icon-btn close-modal" data-target="premium-modal">✕</button></div>
+      <div class="modal-body">
+        <p>Payment পাঠানোর পর নিচের তথ্য পূরণ করে Request Submit করুন। Admin যাচাই করে Premium চালু করবেন।</p>
+        <div class="payment-tabs"><button type="button" class="payment-tab active" data-payment="bkash">bKash</button><button type="button" class="payment-tab" data-payment="nagad">Nagad</button></div>
+        <div class="payment-number-card"><span id="payment-provider">bKash Personal</span><strong id="payment-number">01780685218</strong><button type="button" id="copy-payment-number" class="settings-action-btn">Copy Number</button></div>
+        <div class="input-group"><label for="payment-sender-number">যে নম্বর থেকে টাকা পাঠিয়েছেন</label><input id="payment-sender-number" inputmode="tel" placeholder="01XXXXXXXXX" /></div>
+        <div class="input-group"><label for="payment-transaction-id">Transaction ID</label><input id="payment-transaction-id" placeholder="TrxID লিখুন" /></div>
+        <div class="input-group"><label for="payment-note">নোট (ঐচ্ছিক)</label><input id="payment-note" placeholder="Payment details" /></div>
+        <button type="button" id="submit-premium-request" class="btn-primary rainbow-hover">Buy / Submit Request</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Camera Modal (Flash + Effects) -->
+  <div id="live-camera-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="live-camera-title">
+    <div class="modal-card neu-card camera-modal-card">
+      <div class="modal-header">
+        <h3 id="live-camera-title">লাইভ ক্যামেরা</h3>
+        <button type="button" id="close-live-camera-btn" class="icon-btn" title="বন্ধ করুন">✕</button>
+      </div>
+
+      <div class="camera-viewport-wrap">
+        <video id="camera-video" autoplay playsinline muted></video>
+        <canvas id="camera-canvas" class="hidden"></canvas>
+        <div id="screen-flash-overlay" class="screen-flash-overlay hidden"></div>
+      </div>
+
+      <div class="camera-effects-bar">
+        <button type="button" class="cam-effect-btn active" data-filter="none">Normal</button>
+        <button type="button" class="cam-effect-btn" data-filter="grayscale(100%)">B&amp;W</button>
+        <button type="button" class="cam-effect-btn" data-filter="contrast(135%) saturate(135%)">Vivid</button>
+        <button type="button" class="cam-effect-btn" data-filter="sepia(65%)">Warm</button>
+        <button type="button" class="cam-effect-btn" data-filter="hue-rotate(180deg)">Neon</button>
+      </div>
+
+      <div class="camera-controls-bar">
+        <button type="button" id="camera-flash-btn" class="icon-btn" title="ফ্ল্যাশ">⚡</button>
+        <button type="button" id="camera-switch-btn" class="icon-btn" title="ক্যামেরা ঘোরান">🔄</button>
+        <button type="button" id="camera-capture-btn" class="btn-capture rainbow-hover" title="ছবি তুলুন">●</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       4. APPLICATION SCRIPTS (Load Order Matters)
+       ========================================================= -->
+  <script src="js/firebase-config.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/presence.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/media.js"></script>
+  <script src="js/chat-list.js"></script>
+  <script src="js/chat.js"></script>
+  <script src="js/enhancements.js"></script>
+</body>
+</html>
