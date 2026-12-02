@@ -41,14 +41,24 @@ const MediaManager = {
 
     fileInput?.addEventListener("change", (e) => {
       const file = e.target.files?.[0];
+      e.target.value = "";
       if (!file) return;
-      this.selectedFile = file;
-      this.showPreview(file);
+      this.setSelectedFile(file);
     });
 
     cancelMediaBtn?.addEventListener("click", () => {
       this.clearSelection();
     });
+  },
+
+  setSelectedFile(file) {
+    if (!file) return;
+    if (file.size > 20 * 1024 * 1024) {
+      showToast("ফাইলটি ২০ MB-এর বেশি। ছোট ফাইল নির্বাচন করুন।", "error");
+      return;
+    }
+    this.selectedFile = file;
+    this.showPreview(file);
   },
 
   showPreview(file) {
@@ -58,19 +68,19 @@ const MediaManager = {
     if (!bar || !file) return;
 
     if (nameEl) nameEl.textContent = file.name || "attachment";
-
-    if (file.type && file.type.startsWith("image/") && img) {
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        img.src = ev.target?.result || "";
+    if (img) {
+      if (this._previewObjectUrl) URL.revokeObjectURL(this._previewObjectUrl);
+      const looksLikeImage = file.type?.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp|avif)$/i.test(file.name || "");
+      if (looksLikeImage) {
+        this._previewObjectUrl = URL.createObjectURL(file);
+        img.src = this._previewObjectUrl;
+        img.alt = file.name || "Image preview";
         img.classList.remove("hidden");
-      };
-      reader.readAsDataURL(file);
-    } else if (img) {
-      img.src = "";
-      img.classList.add("hidden");
+      } else {
+        img.removeAttribute("src");
+        img.classList.add("hidden");
+      }
     }
-
     bar.classList.remove("hidden");
   },
 
@@ -82,8 +92,14 @@ const MediaManager = {
     const nameEl = document.getElementById("media-preview-name");
 
     if (fileInput) fileInput.value = "";
+    if (this._previewObjectUrl) {
+      URL.revokeObjectURL(this._previewObjectUrl);
+      this._previewObjectUrl = null;
+    }
     if (img) {
-      img.src = "";
+      img.removeAttribute("src");
+      img.style.transform = "";
+      img.style.filter = "";
       img.classList.add("hidden");
     }
     if (nameEl) nameEl.textContent = "attachment";
@@ -102,44 +118,52 @@ const MediaManager = {
   async prepareAttachmentPayload(file) {
     if (!file) return null;
 
-    if (typeof storage !== "undefined" && storage) {
-      try {
-        const safeName = `${Date.now()}_${(file.name || "file").replace(/[^a-zA-Z0-9._-]/g, "_")}`;
-        const ref = storage.ref(`circlex_media/${safeName}`);
-        const snap = await ref.put(file);
-        const url = await snap.ref.getDownloadURL();
-        const mediaType = file.type?.startsWith("image/")
-          ? "image"
-          : file.type?.startsWith("audio/")
-          ? "audio"
-          : "file";
-
-        return {
-          mediaUrl: url,
-          mediaType,
-          fileName: file.name || safeName
-        };
-      } catch (err) {
-        // Storage rules or offline fallback -> DataURL for lightweight media
-      }
+    if (file.size > 20 * 1024 * 1024) {
+      throw new Error("ফাইলটি ২০ MB-এর বেশি। ছোট ফাইল নির্বাচন করুন।");
+    }
+    if (typeof storage === "undefined" || !storage) {
+      throw new Error("Firebase Storage চালু নেই। Firebase Console থেকে Storage enable করুন।");
     }
 
-    if (file.size > 1500000) {
-      throw new Error("ফাইলটি বড় (১.৫ MB-এর বেশি)। ছোট ছবি বা অডিও ব্যবহার করো।");
+    const currentUser = typeof auth !== "undefined" ? auth.currentUser : null;
+    if (!currentUser?.uid) throw new Error("ফাইল পাঠানোর আগে আবার লগইন করুন।");
+
+    const safeName = (file.name || "attachment").replace(/[^a-zA-Z0-9._-]/g, "_");
+    const uniqueName = `${currentUser.uid}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}_${safeName}`;
+    const contentType = file.type || "application/octet-stream";
+
+    try {
+      const ref = storage.ref(`circlex_media/${uniqueName}`);
+      const snapshot = await ref.put(file, {
+        contentType,
+        customMetadata: { uploadedBy: currentUser.uid, originalName: safeName }
+      });
+      const url = await snapshot.ref.getDownloadURL();
+      const mediaType = contentType.startsWith("image/")
+        ? "image"
+        : contentType.startsWith("audio/")
+        ? "audio"
+        : "file";
+      return {
+        mediaUrl: url,
+        mediaType,
+        fileName: file.name || safeName,
+        contentType,
+        fileSize: file.size
+      };
+    } catch (err) {
+      const code = err?.code || "";
+      const detail = code === "storage/unauthorized"
+        ? "Firebase Storage Rules upload অনুমতি দিচ্ছে না। storage.rules Publish হয়েছে কি না দেখুন।"
+        : code === "storage/quota-exceeded"
+        ? "Firebase Storage quota শেষ হয়ে গেছে।"
+        : code === "storage/canceled"
+        ? "Upload বাতিল হয়েছে।"
+        : code === "storage/retry-limit-exceeded"
+        ? "নেটওয়ার্ক সমস্যার কারণে upload শেষ হয়নি। আবার চেষ্টা করুন।"
+        : (err?.message || "অজানা Storage সমস্যা");
+      throw new Error("ফাইল upload হয়নি: " + detail);
     }
-
-    const dataUrl = await this.fileToDataURL(file);
-    const mediaType = file.type?.startsWith("image/")
-      ? "image"
-      : file.type?.startsWith("audio/")
-      ? "audio"
-      : "file";
-
-    return {
-      mediaUrl: dataUrl,
-      mediaType,
-      fileName: file.name || "attachment"
-    };
   }
 };
 
