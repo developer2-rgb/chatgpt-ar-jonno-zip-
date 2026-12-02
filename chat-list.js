@@ -831,7 +831,7 @@ const ChatListManager = {
     this.hideGroupContextMenu();
     if (!group || !group.id || !this.currentUid) return;
 
-    if (group.ownerUid === this.currentUid || group.members?.[this.currentUid] === "owner") {
+    if (group.ownerUid === this.currentUid || group.createdBy === this.currentUid || group.members?.[this.currentUid] === "owner") {
       showToast("Group Owner আগে ownership transfer করুন অথবা Group Delete করুন", "error");
       return;
     }
