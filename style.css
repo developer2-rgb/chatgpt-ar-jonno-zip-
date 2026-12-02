@@ -1124,3 +1124,18 @@ body {
 @media(max-width:600px){.cx-call-media{grid-template-columns:1fr;min-height:180px}.cx-call-media video{max-height:42dvh}.cx-call-card{padding:12px}}
 
 .cx-call-actions #cx-share-screen{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+
+/* Clickable message links */
+.message-text a.cx-message-link{color:#7dd3fc;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere;cursor:pointer}
+.message-text a.cx-message-link:hover{color:#bae6fd}
+.cx-group-invite-overlay{position:fixed;inset:0;z-index:6100;background:rgba(2,6,23,.82);display:grid;place-items:center;padding:16px}
+.cx-group-invite-card{width:min(440px,100%);background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:20px;padding:22px;box-shadow:0 22px 70px #0008;color:var(--text-primary)}
+.cx-group-invite-head{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.cx-group-invite-avatar{width:62px;height:62px;border-radius:18px;object-fit:cover;background:var(--bg-main);display:grid;place-items:center;font-size:1.5rem;font-weight:800}
+.cx-group-invite-card h3{margin:0 0 4px;font-size:1.1rem}
+.cx-group-invite-card p{color:var(--text-secondary);line-height:1.5}
+.cx-group-invite-actions{display:flex;gap:10px;margin-top:18px}
+.cx-group-invite-actions button{flex:1;min-height:44px;border:0;border-radius:12px;font-weight:750;cursor:pointer}
+.cx-group-join-now{background:var(--accent);color:white}
+.cx-group-invite-cancel{background:var(--bg-hover);color:var(--text-primary)}
+.cx-group-invite-status{font-size:.86rem;color:var(--text-muted);margin-top:10px}
