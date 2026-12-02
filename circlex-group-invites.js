@@ -63,13 +63,16 @@
       $("cx-invite-description").textContent = group.description || group.about || "এই CircleX group-এ যোগ দিয়ে সদস্যদের সঙ্গে কথা বলুন।";
       const avatar = $("cx-invite-avatar");
       if (group.photoURL) {
-        avatar.innerHTML = "";
         const img = document.createElement("img");
         img.src = group.photoURL; img.alt = ""; img.className = "cx-group-invite-avatar";
-        avatar.replaceWith(img); img.id = "cx-invite-avatar";
+        img.id = "cx-invite-avatar";
+        avatar.replaceWith(img);
       } else {
-        const current = $("cx-invite-avatar");
-        current.textContent = (group.name || "CX").slice(0, 2).toUpperCase();
+        const fallback = document.createElement("div");
+        fallback.id = "cx-invite-avatar";
+        fallback.className = "cx-group-invite-avatar";
+        fallback.textContent = (group.name || "CX").slice(0, 2).toUpperCase();
+        avatar.replaceWith(fallback);
       }
       if (group.members?.[currentUid()]) {
         setStatus("আপনি এই group-এর সদস্য।");
