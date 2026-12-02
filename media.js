@@ -58,6 +58,16 @@ const MediaManager = {
       return false;
     }
     this.selectedFile = file;
+    const editTools = document.getElementById("cx-media-edit-tools");
+    if (editTools) {
+      editTools.dataset.rotation = "0";
+      editTools.dataset.filter = "none";
+    }
+    const previewImage = document.getElementById("media-preview-img");
+    if (previewImage) {
+      previewImage.style.transform = "";
+      previewImage.style.filter = "";
+    }
     this.showPreview(file);
     return true;
   },
@@ -104,6 +114,11 @@ const MediaManager = {
       img.classList.add("hidden");
     }
     if (nameEl) nameEl.textContent = "attachment";
+    const editTools = document.getElementById("cx-media-edit-tools");
+    if (editTools) {
+      editTools.dataset.rotation = "0";
+      editTools.dataset.filter = "none";
+    }
     bar?.classList.add("hidden");
   },
 
