@@ -1122,3 +1122,5 @@ body {
 .cx-call-actions .cx-call-accept{background:#16a34a;color:#fff;border-color:#16a34a}
 .cx-call-actions .cx-call-reject{background:#dc2626;color:#fff;border-color:#dc2626}
 @media(max-width:600px){.cx-call-media{grid-template-columns:1fr;min-height:180px}.cx-call-media video{max-height:42dvh}.cx-call-card{padding:12px}}
+
+.cx-call-actions #cx-share-screen{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
