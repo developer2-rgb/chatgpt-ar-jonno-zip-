@@ -124,7 +124,7 @@ const ChatManager = {
     }
   },
 
-  openDirectChat(chatId, peer) {
+  async openDirectChat(chatId, peer) {
     this.cleanupListeners();
     this.clearActionPreview();
     this.messagesCache = {};
@@ -140,6 +140,13 @@ const ChatManager = {
     document.getElementById("active-chat-container")?.classList.remove("hidden");
 
     this.refreshHeaderPresence();
+    // Establish both participants' direct-chat membership before subscribing to messages.
+    const directSummaryUpdates = {};
+    directSummaryUpdates[`userChats/${this.currentUid}/${chatId}/type`] = "direct";
+    directSummaryUpdates[`userChats/${this.currentUid}/${chatId}/peerId`] = peer.uid;
+    directSummaryUpdates[`userChats/${peer.uid}/${chatId}/type`] = "direct";
+    directSummaryUpdates[`userChats/${peer.uid}/${chatId}/peerId`] = this.currentUid;
+    await db.ref().update(directSummaryUpdates).catch(() => {});
     this.subscribeMessages(chatId);
     this.subscribeTyping(chatId);
     this.markUnreadCleared(chatId);
