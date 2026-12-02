@@ -13,8 +13,8 @@ import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
 
 public class CircleXFirebaseMessagingService extends FirebaseMessagingService {
-    public static final String MESSAGE_CHANNEL = "circlex_messages_v2";
-    public static final String CALL_CHANNEL = "circlex_calls_v2";
+    public static final String MESSAGE_CHANNEL = "circlex_messages_v3";
+    public static final String CALL_CHANNEL = "circlex_calls_v3";
 
     public static void createChannels(Context context) {
         if (Build.VERSION.SDK_INT < 26) return;
