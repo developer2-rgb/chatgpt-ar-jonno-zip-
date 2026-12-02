@@ -142,23 +142,7 @@
       }catch(e){showToast('Invite link তৈরি করা যায়নি: '+e.message,'error');}
     };
   }
-  function initInviteLinkHandler() {
-    const code=new URLSearchParams(location.search).get('joinGroup');if(!code||!uid())return;
-    db.ref('groups').orderByChild('inviteCode').equalTo(code).once('value').then(async s=>{
-      const entry=Object.entries(s.val()||{})[0];if(!entry)return showToast('Invite link সঠিক নয়','error');
-      const [groupId,g]=entry;if(g.members?.[uid()])return;
-      if(g.requireAdminApproval){db.ref('groupJoinRequests/'+groupId+'/'+uid()).set({uid:uid(),email:auth.currentUser.email||'',createdAt:Date.now(),status:'pending'}).then(()=>showToast('Join request admin-এর কাছে পাঠানো হয়েছে','success')).catch(()=>showToast('Request পাঠানো যায়নি; database rules update দরকার','error'));}
-      else {
-        try{
-          const updates={};updates['groups/'+groupId+'/members/'+uid()]='member';
-          updates['userChats/'+uid()+'/'+groupId]={type:'group',title:g.name||'Group',lastMessage:'আপনি invite link দিয়ে join করেছেন',lastTime:Date.now(),unread:0};
-          await db.ref().update(updates);
-          showToast('Group-এ join হয়েছে','success');
-          history.replaceState({},'',location.pathname);
-        }catch(e){showToast('Join করা যায়নি: '+e.message,'error');}
-      }
-    }).catch(()=>{});
-  }
+  function initInviteLinkHandler() { /* Group invites are handled by circlex-group-invites.js. */ }
   function initMessageNotifications() {
     if(!ChatManager||ChatManager._cxNotifyWrapped)return;ChatManager._cxNotifyWrapped=true;
     const original=ChatManager.subscribeMessages.bind(ChatManager);
