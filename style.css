@@ -1357,3 +1357,10 @@ html.cx-platinum-user .cx-saved-icon{background:linear-gradient(135deg,#eef2f7,#
   .cx-call-modal.cx-maximized .cx-call-card,
   .cx-call-modal:fullscreen .cx-call-card { height:100dvh; }
 }
+
+
+/* Reliable drag surface: the whole call title bar, excluding its window buttons */
+.cx-call-top { cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
+.cx-call-top:active { cursor:grabbing; }
+.cx-window-actions { position:relative; z-index:10; }
+.cx-call-top .cx-window-actions button { touch-action: manipulation; }
