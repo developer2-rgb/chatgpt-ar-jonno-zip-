@@ -249,6 +249,7 @@ const ChatManager = {
 
   broadcastTyping() {
     if (!this.currentChat || !this.currentUid) return;
+    if (this.currentChat.type === "group" && !(ChatListManager?.groupsMap?.[this.currentChat.chatId]?.members?.[this.currentUid] || this.currentChat.rawGroup?.members?.[this.currentUid])) return;
     const ref = db.ref(`typing/${this.currentChat.chatId}/${this.currentUid}`);
     ref.set({
       typing: true,
@@ -606,6 +607,7 @@ const ChatManager = {
 
   async sendMessage() {
     if (!this.currentChat || !this.currentUid) return;
+    if (this.currentChat.type === "group" && !(ChatListManager?.groupsMap?.[this.currentChat.chatId]?.members?.[this.currentUid] || this.currentChat.rawGroup?.members?.[this.currentUid])) { showToast("Group member না হলে message পাঠানো যাবে না", "error"); return; }
     const input = document.getElementById("message-input");
     const text = (input?.value || "").trim();
     const file = typeof MediaManager !== "undefined" ? MediaManager.selectedFile : null;
@@ -672,6 +674,7 @@ const ChatManager = {
 
   async sendVoiceMessage(audioUrl, fileName) {
     if (!this.currentChat || !this.currentUid || !audioUrl) return;
+    if (this.currentChat.type === "group" && !(ChatListManager?.groupsMap?.[this.currentChat.chatId]?.members?.[this.currentUid] || this.currentChat.rawGroup?.members?.[this.currentUid])) { showToast("Group member না হলে voice message পাঠানো যাবে না", "error"); return; }
     const chatId = this.currentChat.chatId;
     const now = firebase.database.ServerValue.TIMESTAMP;
     const msgId = db.ref(`messages/${chatId}`).push().key;
