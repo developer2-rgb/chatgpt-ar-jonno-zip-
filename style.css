@@ -1317,3 +1317,43 @@ html.cx-platinum-user .cx-saved-icon{background:linear-gradient(135deg,#eef2f7,#
  .cx-call-modal.cx-maximized{inset:0;width:100vw;height:100dvh}
  .cx-call-modal.cx-maximized .cx-call-card{height:100dvh}
 }
+
+
+/* Desktop-like call window: draggable, touch/mouse resizable, fixed bottom controls */
+.cx-call-modal { overflow:visible; touch-action:pan-y; }
+.cx-call-card { position:relative; height:min(720px,calc(100dvh - 36px)); min-height:280px; overflow:hidden; }
+.cx-call-heading { user-select:none; -webkit-user-select:none; }
+.cx-call-media { flex:1 1 auto; min-height:0; max-height:none; align-content:start; overflow:auto; }
+.cx-screen-stage { flex:0 1 38%; min-height:110px; max-height:38%; }
+#cx-screen-stage-content { max-height:calc(38dvh - 42px); }
+.cx-call-actions { position:relative; z-index:2; flex:0 0 auto; margin:10px -2px -2px; padding:10px 2px 2px; background:var(--bg-surface); border-top:1px solid var(--border-subtle); }
+.cx-call-modal.cx-minimized .cx-call-card { height:auto; min-height:0; }
+.cx-call-modal.cx-minimized .cx-call-media,
+.cx-call-modal.cx-minimized .cx-screen-stage,
+.cx-call-modal.cx-minimized .cx-call-actions { display:none; }
+.cx-resize-handle { position:absolute; z-index:8; touch-action:none; user-select:none; }
+.cx-resize-n,.cx-resize-s { left:12px; right:12px; height:9px; cursor:ns-resize; }
+.cx-resize-n { top:0; }.cx-resize-s { bottom:0; }
+.cx-resize-e,.cx-resize-w { top:12px; bottom:12px; width:9px; cursor:ew-resize; }
+.cx-resize-e { right:0; }.cx-resize-w { left:0; }
+.cx-resize-ne,.cx-resize-nw,.cx-resize-se,.cx-resize-sw { width:18px; height:18px; }
+.cx-resize-ne { right:0; top:0; cursor:nesw-resize; }
+.cx-resize-nw { left:0; top:0; cursor:nwse-resize; }
+.cx-resize-se { right:0; bottom:0; cursor:nwse-resize; }
+.cx-resize-sw { left:0; bottom:0; cursor:nesw-resize; }
+.cx-call-modal.cx-minimized .cx-resize-handle,
+.cx-call-modal.cx-maximized .cx-resize-handle,
+.cx-call-modal:fullscreen .cx-resize-handle { display:none; }
+.cx-call-modal.cx-maximized .cx-call-card,
+.cx-call-modal:fullscreen .cx-call-card { height:100dvh; min-height:0; }
+.cx-call-modal.cx-maximized .cx-call-media,
+.cx-call-modal:fullscreen .cx-call-media { flex:1 1 auto; min-height:0; max-height:none; }
+@media(max-width:600px) {
+  .cx-call-card { height:min(76dvh,680px); min-height:260px; }
+  .cx-call-media { min-height:0; max-height:none; }
+  .cx-screen-stage { flex-basis:30%; max-height:30%; }
+  .cx-call-actions { gap:6px; padding:8px 0 max(8px,env(safe-area-inset-bottom)); }
+  .cx-call-actions button { min-height:40px; padding:9px 12px; font-size:.78rem; }
+  .cx-call-modal.cx-maximized .cx-call-card,
+  .cx-call-modal:fullscreen .cx-call-card { height:100dvh; }
+}
