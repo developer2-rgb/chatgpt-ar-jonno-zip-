@@ -27,9 +27,9 @@
     $("cx-toggle-camera").addEventListener("click", toggleCamera);
     $("cx-share-screen").addEventListener("click", toggleScreenShare);
     $("cx-stop-screen-share").addEventListener("click", stopScreenShare);
-    $("cx-call-minimize").addEventListener("click", () => $("cx-call-modal").classList.add("cx-minimized"));
-    $("cx-call-maximize").addEventListener("click", () => $("cx-call-modal").classList.toggle("cx-maximized"));
-    $("cx-call-fullscreen").addEventListener("click", toggleCallFullscreen);
+    $("cx-call-minimize").addEventListener("click", () => { const minimized = $("cx-call-modal").classList.toggle("cx-minimized"); $("cx-call-minimize").textContent = minimized ? "↗" : "—"; $("cx-call-minimize").title = minimized ? "Restore call" : "Minimize"; });
+    $("cx-call-maximize").addEventListener("click", () => { $("cx-call-modal").classList.remove("cx-minimized"); $("cx-call-minimize").textContent = "—"; $("cx-call-modal").classList.toggle("cx-maximized"); });
+    $("cx-call-fullscreen").addEventListener("click", () => { $("cx-call-modal").classList.remove("cx-minimized"); $("cx-call-minimize").textContent = "—"; toggleCallFullscreen(); });
     $("cx-screen-stage-fullscreen").addEventListener("click", toggleScreenFullscreen);
     $("cx-call-title").addEventListener("click", () => $("cx-call-modal").classList.remove("cx-minimized"));
   }
