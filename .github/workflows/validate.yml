@@ -2,7 +2,7 @@ name: CircleX static app validation
 
 on:
   push:
-    branches: [main, circlex-feature-upgrade, circlex-full-messaging-upgrade]
+    branches: [main, circlex-feature-upgrade, circlex-full-messaging-upgrade, circlex-link-join-upgrade]
   pull_request:
     branches: [main]
 
