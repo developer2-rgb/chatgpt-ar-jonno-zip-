@@ -16,12 +16,13 @@
 
     const modal = document.createElement("div");
     modal.id = "cx-call-modal"; modal.className = "cx-call-modal hidden";
-    modal.innerHTML = '<div class="cx-call-card"><div class="cx-call-top"><div class="cx-call-heading"><strong id="cx-call-title">CircleX Call</strong><span id="cx-call-status">Connecting…</span></div><div class="cx-window-actions"><button type="button" id="cx-call-minimize" title="Minimize">—</button><button type="button" id="cx-call-maximize" title="Maximize">□</button><button type="button" id="cx-call-fullscreen" title="Full screen">⛶</button></div></div><div id="cx-screen-stage" class="cx-screen-stage hidden"><div class="cx-screen-stage-head"><strong id="cx-screen-stage-label">Screen sharing</strong><button type="button" id="cx-screen-stage-fullscreen">Full screen</button></div><div id="cx-screen-stage-content"></div></div><div id="cx-call-media" class="cx-call-media"><div class="cx-local-tile"><video id="cx-local-video" autoplay playsinline muted></video><span>You</span></div><div id="cx-remote-media"></div><div id="cx-remote-audio"></div></div><div id="cx-incoming-actions" class="cx-call-actions hidden"><button type="button" id="cx-call-accept" class="cx-call-accept">Accept</button><button type="button" id="cx-call-reject" class="cx-call-reject">Decline</button></div><div id="cx-active-actions" class="cx-call-actions hidden"><button type="button" id="cx-toggle-mic">Mute</button><button type="button" id="cx-toggle-camera">Camera off</button><button type="button" id="cx-share-screen">Share screen</button><button type="button" id="cx-stop-screen-share" class="hidden">Stop sharing</button><button type="button" id="cx-hangup" class="cx-call-reject">End call</button></div></div>';
+    modal.innerHTML = '<div class="cx-call-card"><div class="cx-call-top"><div class="cx-call-heading"><strong id="cx-call-title">CircleX Call</strong><span id="cx-call-status">Connecting…</span></div><div class="cx-window-actions"><button type="button" id="cx-call-minimize" title="Minimize">—</button><button type="button" id="cx-call-maximize" title="Maximize">□</button><button type="button" id="cx-call-fullscreen" title="Full screen">⛶</button></div></div><div id="cx-screen-stage" class="cx-screen-stage hidden"><div class="cx-screen-stage-head"><strong id="cx-screen-stage-label">Screen sharing</strong><button type="button" id="cx-screen-stage-fullscreen">Full screen</button></div><div id="cx-screen-stage-content"></div></div><div id="cx-call-media" class="cx-call-media"><div class="cx-local-tile"><video id="cx-local-video" autoplay playsinline muted></video><span>You</span></div><div id="cx-remote-media"></div><div id="cx-remote-audio"></div></div><div id="cx-incoming-actions" class="cx-call-actions hidden"><button type="button" id="cx-call-accept" class="cx-call-accept">Accept</button><button type="button" id="cx-call-reject" class="cx-call-reject">Decline</button></div><div id="cx-outgoing-actions" class="cx-call-actions hidden"><button type="button" id="cx-call-cancel" class="cx-call-reject">Cancel call</button></div><div id="cx-active-actions" class="cx-call-actions hidden"><button type="button" id="cx-toggle-mic">Mute</button><button type="button" id="cx-toggle-camera">Camera off</button><button type="button" id="cx-share-screen">Share screen</button><button type="button" id="cx-stop-screen-share" class="hidden">Stop sharing</button><button type="button" id="cx-hangup" class="cx-call-reject">End call</button></div></div>';
     document.body.appendChild(modal);
     $("cx-audio-call").addEventListener("click", () => startCall(false));
     $("cx-video-call").addEventListener("click", () => startCall(true));
     $("cx-call-accept").addEventListener("click", acceptIncoming);
     $("cx-call-reject").addEventListener("click", rejectIncoming);
+    $("cx-call-cancel").addEventListener("click", cancelOutgoingCall);
     $("cx-hangup").addEventListener("click", hangup);
     $("cx-toggle-mic").addEventListener("click", toggleMic);
     $("cx-toggle-camera").addEventListener("click", toggleCamera);
@@ -42,6 +43,7 @@
   function hideCall() {
     $("cx-call-modal")?.classList.add("hidden");
     $("cx-incoming-actions")?.classList.add("hidden");
+    $("cx-outgoing-actions")?.classList.add("hidden");
     $("cx-active-actions")?.classList.add("hidden");
     $("cx-remote-media")?.replaceChildren();
     $("cx-screen-stage-content")?.replaceChildren();
@@ -178,6 +180,7 @@
       }
     }
     $("cx-incoming-actions").classList.add("hidden");
+    $("cx-outgoing-actions").classList.add("hidden");
     $("cx-active-actions").classList.remove("hidden");
     $("cx-toggle-mic").textContent = "Mute";
     $("cx-toggle-camera").textContent = video ? "Camera off" : "Camera on";
@@ -199,8 +202,11 @@
     if (!recipients.length) return showToast("এই chat-এ অন্য member নেই", "error");
     try {
       activeInvite = { callId, recipients, chatId: chat.chatId };
-      await Promise.all(recipients.map(target => db.ref("callInvites/" + target + "/" + callId).set(call)));
       showCall(video ? "Video call" : "Voice call", "Calling…");
+      $("cx-incoming-actions").classList.add("hidden");
+      $("cx-active-actions").classList.add("hidden");
+      $("cx-outgoing-actions").classList.remove("hidden");
+      await Promise.all(recipients.map(target => db.ref("callInvites/" + target + "/" + callId).set(call)));
       await connectRoom(chat.chatId, video);
       showToast("Call শুরু হয়েছে", "success");
     } catch (e) {
@@ -237,6 +243,12 @@
       incomingInvite = null;
     } catch (e) { showToast(e.message || "Call join করা যায়নি", "error"); await rejectIncoming(); }
   }
+  async function cancelOutgoingCall() {
+    if (!activeInvite) return;
+    await hangup();
+    showToast("Call cancelled", "info");
+  }
+
   async function rejectIncoming() {
     stopRingtone();
     if (incomingInvite) await db.ref("callInvites/" + currentUid() + "/" + incomingInvite.key).remove().catch(() => {});
