@@ -65,7 +65,7 @@
     let cxTonePreview=null;
     const stopTone=()=>{if(cxTonePreview){cxTonePreview.pause();cxTonePreview.currentTime=0;cxTonePreview=null;}};
     const toneSource=tone=>tone==='naruto'?'Naruto%20Main%20Theme%20%5BKtDPqNo7fio%5D.mp3':'Itachi%20Mangekyou%20Sharingan%20Sound%20Effect%20%5BgXfLHWTP8fM%5D.mp3';
-    const playTone=tone=>{stopTone();if(tone==='silent')return;try{cxTonePreview=new Audio(tone==='default'?'':toneSource(tone));if(tone==='default')return;cxTonePreview.loop=true;cxTonePreview.volume=.85;cxTonePreview.play().catch(()=>showToast('Test sound চালু করা যায়নি','error'));}catch(e){showToast('Test sound চালু করা যায়নি','error');}};
+    const playTone=tone=>{stopTone();if(tone==='silent')return;try{cxTonePreview=new Audio(toneSource(tone==='default'?'naruto':tone));cxTonePreview.loop=true;cxTonePreview.volume=.85;cxTonePreview.play().catch(()=>showToast('Test sound চালু করা যায়নি','error'));}catch(e){showToast('Test sound চালু করা যায়নি','error');}};
     const saveTones=()=>{localStorage.setItem('cx_call_ringtone',$('cx-call-ringtone').value);localStorage.setItem('cx_notification_ringtone',$('cx-notification-ringtone').value);if(window.CircleXNative?.setRingtonePreferences)window.CircleXNative.setRingtonePreferences($('cx-call-ringtone').value,$('cx-notification-ringtone').value);};
     $('cx-call-ringtone').onchange=saveTones; $('cx-notification-ringtone').onchange=saveTones;
     saveTones();
