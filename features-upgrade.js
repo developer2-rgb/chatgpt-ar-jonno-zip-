@@ -25,7 +25,13 @@
   }
   function notify(title, body, tag) {
     if (muted(ChatManager?.currentChat?.chatId) || pref('mute_notifications',false)) return;
-    sound(660,.12);
+    if (!pref('mute_notifications',false)) {
+      const tone = localStorage.getItem('cx_notification_ringtone') || 'itachi';
+      if (tone !== 'silent') {
+        const src = tone === 'naruto' ? 'Naruto%20Main%20Theme%20%5BKtDPqNo7fio%5D.mp3' : 'Itachi%20Mangekyou%20Sharingan%20Sound%20Effect%20%5BgXfLHWTP8fM%5D.mp3';
+        try { const audio = new Audio(src); audio.volume = 0.8; audio.play().catch(()=>{}); } catch {}
+      }
+    }
     if ('Notification' in window && Notification.permission==='granted' && document.hidden) {
       try { new Notification(title,{body,tag,icon:'logo.png'}); } catch {}
     }
@@ -40,11 +46,36 @@
       <label class="cx-setting-row"><span>Reduced motion</span><input id="cx-reduced-motion" type="checkbox"></label>
       <label class="cx-setting-row"><span>Language / ভাষা</span><select id="cx-language"><option value="bn">বাংলা</option><option value="en">English</option></select></label>
       <label class="cx-setting-row"><span>Theme</span><select id="cx-theme"><option value="dark">Dark</option><option value="light">Light</option><option value="gold">Golden</option><option value="ocean">Ocean</option></select></label>
+      <h4>🔊 Call ringtone</h4>
+      <select id="cx-call-ringtone" class="settings-action-btn"><option value="default">ডিভাইসের Default ringtone</option><option value="naruto">Naruto Main Theme</option><option value="itachi">Itachi Sharingan</option><option value="silent">Silent</option></select>
+      <div class="cx-tone-actions"><button type="button" id="cx-test-call-tone" class="settings-action-btn">▶ Test</button><button type="button" id="cx-stop-call-tone" class="settings-action-btn">■ Off</button></div>
+      <h4>🔔 Notification ringtone</h4>
+      <select id="cx-notification-ringtone" class="settings-action-btn"><option value="default">ডিভাইসের Default sound</option><option value="itachi">Itachi Sharingan</option><option value="naruto">Naruto Main Theme</option><option value="silent">Silent</option></select>
+      <div class="cx-tone-actions"><button type="button" id="cx-test-notification-tone" class="settings-action-btn">▶ Test</button><button type="button" id="cx-stop-notification-tone" class="settings-action-btn">■ Off</button></div>
+      <h4>📱 App permissions</h4>
+      <button type="button" id="cx-request-app-permissions" class="settings-action-btn">🔐 Contacts + Camera + Microphone + Notification</button>
+      <button type="button" id="cx-overlay-permission" class="settings-action-btn">▣ Display over other apps</button>
       <button type="button" id="cx-enable-notifications" class="settings-action-btn">🔔 Enable browser notifications</button>
       <button type="button" id="cx-clear-local" class="settings-action-btn danger">🧹 Delete all messages in current chat for me</button>
       <p class="settings-sub">Notification permission browser থেকে নিতে হবে। Chat mute আলাদা করে chat header-এর menu থেকে সেট করা যাবে।</p>`;
     host.appendChild(card);
     $('cx-mute-all').checked=pref('mute_all'); $('cx-mute-sound').checked=pref('mute_notifications');
+    $('cx-call-ringtone').value=localStorage.getItem('cx_call_ringtone')||'naruto';
+    $('cx-notification-ringtone').value=localStorage.getItem('cx_notification_ringtone')||'itachi';
+    let cxTonePreview=null;
+    const stopTone=()=>{if(cxTonePreview){cxTonePreview.pause();cxTonePreview.currentTime=0;cxTonePreview=null;}};
+    const toneSource=tone=>tone==='naruto'?'Naruto%20Main%20Theme%20%5BKtDPqNo7fio%5D.mp3':'Itachi%20Mangekyou%20Sharingan%20Sound%20Effect%20%5BgXfLHWTP8fM%5D.mp3';
+    const playTone=tone=>{stopTone();if(tone==='silent')return;try{cxTonePreview=new Audio(tone==='default'?'':toneSource(tone));if(tone==='default')return;cxTonePreview.loop=true;cxTonePreview.volume=.85;cxTonePreview.play().catch(()=>showToast('Test sound চালু করা যায়নি','error'));}catch(e){showToast('Test sound চালু করা যায়নি','error');}};
+    const saveTones=()=>{localStorage.setItem('cx_call_ringtone',$('cx-call-ringtone').value);localStorage.setItem('cx_notification_ringtone',$('cx-notification-ringtone').value);if(window.CircleXNative?.setRingtonePreferences)window.CircleXNative.setRingtonePreferences($('cx-call-ringtone').value,$('cx-notification-ringtone').value);};
+    $('cx-call-ringtone').onchange=saveTones; $('cx-notification-ringtone').onchange=saveTones;
+    $('cx-test-call-tone').onclick=()=>playTone($('cx-call-ringtone').value);
+    $('cx-test-notification-tone').onclick=()=>playTone($('cx-notification-ringtone').value);
+    $('cx-stop-call-tone').onclick=stopTone; $('cx-stop-notification-tone').onclick=stopTone;
+    $('cx-request-app-permissions').onclick=async()=>{
+      if(window.CircleXNative?.requestAppPermissions){window.CircleXNative.requestAppPermissions();showToast('Android permission dialog দেখানো হচ্ছে','info');return;}
+      try{if('Notification'in window)await Notification.requestPermission();const stream=await navigator.mediaDevices?.getUserMedia({audio:true,video:true});stream?.getTracks().forEach(t=>t.stop());showToast('Browser camera, microphone ও notification permission চাওয়া হয়েছে','success');}catch(e){showToast('কিছু permission দেওয়া হয়নি: '+(e.message||''),'error');}
+    };
+    $('cx-overlay-permission').onclick=()=>{if(window.CircleXNative?.openOverlaySettings){window.CircleXNative.openOverlaySettings();}else showToast('Display over other apps শুধু Android app-এ পাওয়া যায়','info');};
     $('cx-gold-messages').checked=pref('gold_messages',true); $('cx-reduced-motion').checked=pref('reduced_motion');
     $('cx-language').value=localStorage.getItem('cx_language')||'bn';
     $('cx-theme').value=localStorage.getItem('cx_theme')||'dark';
