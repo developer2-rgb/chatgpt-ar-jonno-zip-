@@ -144,7 +144,7 @@
           </button>
 
           <button type="button" id="settings-clear-blocked-btn" class="settings-action-btn danger">
-            🔓 সব ব্লকড গ্রুপ আনব্লক করুন
+            🔓 সব Block করা User ও Group আনব্লক করুন
           </button>
         </div>
 
@@ -296,6 +296,13 @@
     <button type="button" id="ctx-delete-group-btn" class="group-menu-item danger" role="menuitem">🗑️ Delete Group</button>
     <button type="button" id="ctx-report-group-btn" class="group-menu-item" role="menuitem">🚩 Report Group</button>
     <button type="button" id="ctx-block-group-btn" class="group-menu-item danger" role="menuitem">🚫 Block Group</button>
+  </div>
+
+  <div id="user-context-menu" class="group-context-menu hidden" role="menu">
+    <div id="user-menu-title" class="group-menu-header">User Options</div>
+    <button type="button" id="ctx-block-user-btn" class="group-menu-item danger" role="menuitem">🚫 Block User</button>
+    <button type="button" id="ctx-delete-user-btn" class="group-menu-item danger" role="menuitem">🗑️ Delete Chat</button>
+    <button type="button" id="ctx-report-user-btn" class="group-menu-item" role="menuitem">🚩 Report User</button>
   </div>
 
   <!-- Long-Press Message Context / Dropdown Menu -->

@@ -44,7 +44,7 @@
         "members": {
           "$memberUid": {
             ".validate": "($memberUid === data.parent().parent().child('ownerUid').val() && newData.val() === 'owner') || ($memberUid !== data.parent().parent().child('ownerUid').val() && (!newData.exists() || newData.val() === 'admin' || newData.val() === 'member'))",
-            ".write": "auth != null && (root.child('groups').child($groupId).child('members').child(auth.uid).val() === 'owner' || root.child('groups').child($groupId).child('members').child(auth.uid).val() === 'admin' || (auth.uid === $memberUid && newData.val() === 'member' && root.child('groups').child($groupId).child('inviteCode').exists() && root.child('groups').child($groupId).child('requireAdminApproval').val() !== true))"
+            ".write": "auth != null && (root.child('groups').child($groupId).child('members').child(auth.uid).val() === 'owner' || root.child('groups').child($groupId).child('members').child(auth.uid).val() === 'admin' || (auth.uid === $memberUid && data.exists() && !newData.exists()))"
           }
         },
         "lastMessage": {
@@ -78,7 +78,7 @@
     "messages": {
       "$chatId": {
         ".read": "auth != null && (root.child('groups').child($chatId).child('members').child(auth.uid).exists() || root.child('userChats').child(auth.uid).child($chatId).exists())",
-        ".write": "auth != null && (root.child('groups').child($chatId).child('members').child(auth.uid).exists() || root.child('userChats').child(auth.uid).child($chatId).exists())"
+        ".write": "auth != null && ((root.child('groups').child($chatId).child('members').child(auth.uid).exists() && !root.child('blockedGroups').child(auth.uid).child($chatId).exists()) || (root.child('userChats').child(auth.uid).child($chatId).exists() && !root.child('blockedDirectChats').child($chatId).child('blockedBy').exists()))"
       }
     },
     "typing": {

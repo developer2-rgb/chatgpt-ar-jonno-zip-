@@ -17,8 +17,11 @@ const ChatListManager = {
   groupsMap: {},
   userChatsMeta: {},
   blockedGroupsMap: {},
+  blockedUsersMap: {},
+  hiddenContactsMap: {},
   contactsMap: {},
   contextTargetGroup: null,
+  contextTargetUser: null,
   activeTab: "chats",
   bottomNav: "chat",
   searchQuery: "",
@@ -33,12 +36,15 @@ const ChatListManager = {
     this.bindEvents();
     this.bindThreeDotMenu();
     this.bindGroupContextMenu();
+    this.bindUserContextMenu();
     this.bindBottomNav();
     this.bindModals();
     this.listenUsers();
     this.listenGroups();
     this.listenMyChatSummaries();
     this.listenBlockedGroups();
+    this.listenBlockedUsers();
+    this.listenHiddenContacts();
     this.listenContacts();
   },
 
@@ -281,6 +287,7 @@ const ChatListManager = {
       }
 
       try {
+        await db.ref(`hiddenContacts/${this.currentUid}/${friendUid}`).remove();
         await db.ref(`contacts/${this.currentUid}/${friendUid}`).set({
           uid: friendUid,
           email: friendObj.email || targetEmail,
@@ -330,11 +337,13 @@ const ChatListManager = {
     document.getElementById("settings-clear-blocked-btn")?.addEventListener("click", async () => {
       if (!this.currentUid) return;
       try {
-        await db.ref(`blockedGroups/${this.currentUid}`).remove();
-        this.blockedGroupsMap = {};
-        this.renderBlockedList();
-        this.renderChatsList();
-        showToast("সব ব্লকড গ্রুপ আনব্লক করা হয়েছে", "success");
+        await Promise.all(Object.entries(this.blockedUsersMap || {}).map(([uid, info]) =>
+          db.ref(`blockedDirectChats/${info?.chatId || getDirectChatId(this.currentUid, uid)}/blockedBy/${this.currentUid}`).remove()
+        ));
+        await Promise.all([db.ref(`blockedGroups/${this.currentUid}`).remove(), db.ref(`blockedUsers/${this.currentUid}`).remove()]);
+        this.blockedGroupsMap = {}; this.blockedUsersMap = {};
+        this.renderBlockedList(); this.renderChatsList(); this.renderFriendsList();
+        showToast("সব Block করা User ও Group আনব্লক করা হয়েছে", "success");
       } catch (err) {
         showToast("আনব্লক করা যায়নি: " + err.message, "error");
       }
@@ -375,48 +384,29 @@ const ChatListManager = {
   renderBlockedList() {
     const container = document.getElementById("blocked-list-container");
     if (!container) return;
-
-    const blockedEntries = Object.entries(this.blockedGroupsMap || {});
-    if (!blockedEntries.length) {
+    const blockedGroups = Object.entries(this.blockedGroupsMap || {});
+    const blockedUsers = Object.entries(this.blockedUsersMap || {});
+    if (!blockedGroups.length && !blockedUsers.length) {
       container.innerHTML = `<div class="empty-state"><p>কোনো ব্লকড চ্যাট বা গ্রুপ নেই।</p></div>`;
       return;
     }
-
     container.innerHTML = "";
-    blockedEntries.forEach(([groupId, info]) => {
+    blockedGroups.forEach(([groupId, info]) => {
       const groupName = info?.groupName || this.groupsMap?.[groupId]?.name || "Blocked Group";
-      const item = document.createElement("div");
-      item.className = "chat-item";
-
-      item.innerHTML = `
-        <div class="avatar-wrapper">
-          <div class="avatar-fallback">${escapeHTML(getInitials(groupName))}</div>
-        </div>
-        <div class="chat-item-body">
-          <div class="chat-item-top">
-            <span class="chat-item-name">${escapeHTML(groupName)}</span>
-            <button type="button" class="unblock-mini-btn">Unblock</button>
-          </div>
-          <div class="chat-item-bottom">
-            <span class="chat-item-preview">Blocked Group</span>
-          </div>
-        </div>
-      `;
-
-      item.querySelector(".unblock-mini-btn")?.addEventListener("click", async (e) => {
-        e.stopPropagation();
-        try {
-          await db.ref(`blockedGroups/${this.currentUid}/${groupId}`).remove();
-          showToast(`"${groupName}" আনব্লক করা হয়েছে`, "success");
-        } catch (err) {
-          showToast("আনব্লক করা যায়নি: " + err.message, "error");
-        }
-      });
-
+      const item = document.createElement("div"); item.className = "chat-item";
+      item.innerHTML = `<div class="avatar-wrapper"><div class="avatar-fallback">${escapeHTML(getInitials(groupName))}</div></div><div class="chat-item-body"><div class="chat-item-top"><span class="chat-item-name">${escapeHTML(groupName)}</span><button type="button" class="unblock-mini-btn">Unblock</button></div><div class="chat-item-bottom"><span class="chat-item-preview">Blocked Group</span></div></div>`;
+      item.querySelector(".unblock-mini-btn")?.addEventListener("click", async e => { e.stopPropagation(); try { await db.ref(`blockedGroups/${this.currentUid}/${groupId}`).remove(); showToast(groupName + " আনব্লক করা হয়েছে", "success"); } catch (err) { showToast("আনব্লক করা যায়নি: " + err.message, "error"); } });
+      container.appendChild(item);
+    });
+    blockedUsers.forEach(([userId, info]) => {
+      const user = this.usersMap?.[userId] || {};
+      const userName = info?.name || user.name || user.email || "Blocked User";
+      const item = document.createElement("div"); item.className = "chat-item";
+      item.innerHTML = `<div class="avatar-wrapper"><div class="avatar-fallback">${escapeHTML(getInitials(userName))}</div></div><div class="chat-item-body"><div class="chat-item-top"><span class="chat-item-name">${escapeHTML(userName)}</span><button type="button" class="unblock-mini-btn">Unblock</button></div><div class="chat-item-bottom"><span class="chat-item-preview">Blocked User</span></div></div>`;
+      item.querySelector(".unblock-mini-btn")?.addEventListener("click", async e => { e.stopPropagation(); try { await db.ref(`blockedDirectChats/${info?.chatId || getDirectChatId(this.currentUid,userId)}/blockedBy/${this.currentUid}`).remove(); await db.ref(`blockedUsers/${this.currentUid}/${userId}`).remove(); showToast(userName + " আনব্লক করা হয়েছে", "success"); } catch (err) { showToast("আনব্লক করা যায়নি: " + err.message, "error"); } });
       container.appendChild(item);
     });
   },
-
   listenUsers() {
     db.ref("users").on("value", (snap) => {
       this.usersMap = snap.val() || {};
@@ -451,6 +441,22 @@ const ChatListManager = {
     });
   },
 
+  listenBlockedUsers() {
+    db.ref(`blockedUsers/${this.currentUid}`).on("value", (snap) => {
+      this.blockedUsersMap = snap.val() || {};
+      this.renderFriendsList();
+      this.renderChatsList();
+      this.renderBlockedList();
+    });
+  },
+
+  listenHiddenContacts() {
+    db.ref(`hiddenContacts/${this.currentUid}`).on("value", snap => {
+      this.hiddenContactsMap = snap.val() || {};
+      this.renderFriendsList();
+    });
+  },
+
   listenContacts() {
     db.ref(`contacts/${this.currentUid}`).on("value", (snap) => {
       this.contactsMap = snap.val() || {};
@@ -466,6 +472,7 @@ const ChatListManager = {
 
     const others = Object.values(this.usersMap).filter((u) => {
       if (!u || u.uid === this.currentUid) return false;
+      if (this.blockedUsersMap?.[u.uid] || this.hiddenContactsMap?.[u.uid]) return false;
       if (hasExplicitContacts && !this.contactsMap[u.uid]) return false;
       if (!this.searchQuery) return true;
       return (u.name || "").toLowerCase().includes(this.searchQuery) ||
@@ -507,10 +514,12 @@ const ChatListManager = {
         </div>
       `;
 
-      item.addEventListener("click", () => {
-        const chatId = getDirectChatId(this.currentUid, friend.uid);
+      const friendChatId = getDirectChatId(this.currentUid, friend.uid);
+      this.bindUserContextTarget(item, friend, friendChatId, "contact");
+      item.addEventListener("click", (e) => {
+        if (item.dataset.contextTriggered === "1") { item.dataset.contextTriggered = "0"; e.preventDefault(); e.stopPropagation(); return; }
         document.getElementById("app-view")?.classList.add("chat-open");
-        ChatManager.openDirectChat(chatId, friend);
+        ChatManager.openDirectChat(friendChatId, friend);
       });
 
       container.appendChild(item);
@@ -529,7 +538,7 @@ const ChatListManager = {
       if (meta && meta.type === "group") return;
       const peerId = meta?.peerId || chatId.split("_").find((id) => id !== this.currentUid);
       const peer = this.usersMap[peerId];
-      if (!peer) return;
+      if (!peer || this.blockedUsersMap?.[peerId]) return;
 
       entries.push({
         chatId,
@@ -600,6 +609,8 @@ const ChatListManager = {
         </div>
       `;
 
+      if (entry.type === "direct") this.bindUserContextTarget(item, entry.peer, entry.chatId, "chat");
+
       let pressTimer = null;
       let longPressed = false;
       let startX = 0;
@@ -656,6 +667,7 @@ const ChatListManager = {
       }
 
       item.addEventListener("click", (e) => {
+        if (item.dataset.contextTriggered === "1") { item.dataset.contextTriggered = "0"; e.preventDefault(); e.stopPropagation(); return; }
         if (longPressed) {
           e.preventDefault();
           e.stopPropagation();
@@ -674,6 +686,84 @@ const ChatListManager = {
     });
   },
 
+  bindUserContextMenu() {
+    const menu = document.getElementById("user-context-menu");
+    if (!menu || menu.dataset.bound === "1") return;
+    menu.dataset.bound = "1";
+    menu.addEventListener("click", e => e.stopPropagation());
+    document.addEventListener("click", e => { if (!menu.classList.contains("hidden") && !menu.contains(e.target)) this.hideUserContextMenu(); });
+    document.getElementById("ctx-block-user-btn")?.addEventListener("click", e => { e.stopPropagation(); this.handleBlockUser(); });
+    document.getElementById("ctx-delete-user-btn")?.addEventListener("click", e => { e.stopPropagation(); this.handleDeleteUser(); });
+    document.getElementById("ctx-report-user-btn")?.addEventListener("click", e => { e.stopPropagation(); this.handleReportUser(); });
+  },
+
+  bindUserContextTarget(item, user, chatId, source) {
+    let timer = null;
+    const open = (x, y) => { item.dataset.contextTriggered = "1"; this.openUserContextMenu(user, chatId, source, x, y); };
+    item.addEventListener("contextmenu", e => { e.preventDefault(); e.stopPropagation(); open(e.clientX, e.clientY); });
+    item.addEventListener("touchstart", e => { const t=e.touches?.[0]; if (!t) return; timer=setTimeout(()=>open(t.clientX,t.clientY),500); }, {passive:true});
+    item.addEventListener("touchmove", () => { if(timer) clearTimeout(timer); timer=null; }, {passive:true});
+    ["touchend","touchcancel"].forEach(name=>item.addEventListener(name,()=>{if(timer)clearTimeout(timer);timer=null;}));
+  },
+
+  openUserContextMenu(user, chatId, source, x, y) {
+    const menu=document.getElementById("user-context-menu"), title=document.getElementById("user-menu-title"), del=document.getElementById("ctx-delete-user-btn");
+    if(!menu || !user?.uid) return;
+    this.contextTargetUser={user,chatId,source};
+    if(title) title.textContent=user.name || user.email || "User";
+    if(del) del.textContent=source === "contact" ? "🗑️ Delete Chat / Contact" : "🗑️ Delete Chat";
+    menu.classList.remove("hidden"); menu.style.display="flex";
+    const w=menu.offsetWidth||205,h=menu.offsetHeight||160;
+    menu.style.left=`${Math.max(12,Math.min(x,innerWidth-w-12))}px`;
+    menu.style.top=`${Math.max(12,Math.min(y,innerHeight-h-12))}px`;
+  },
+
+  hideUserContextMenu() { const menu=document.getElementById("user-context-menu"); menu?.classList.add("hidden"); if(menu)menu.style.display="none"; this.contextTargetUser=null; },
+
+  async closeContextChat(chatId) {
+    if(ChatManager?.currentChat?.chatId!==chatId) return;
+    ChatManager.cleanupListeners(); ChatManager.currentChat=null;
+    document.getElementById("active-chat-container")?.classList.add("hidden");
+    document.getElementById("empty-chat-state")?.classList.remove("hidden");
+    document.getElementById("app-view")?.classList.remove("chat-open");
+  },
+
+  async handleBlockUser() {
+    const target=this.contextTargetUser; this.hideUserContextMenu();
+    if(!target?.user?.uid || !this.currentUid || target.user.uid===this.currentUid) return;
+    try {
+      if (target.chatId) {
+        await db.ref(`userChats/${this.currentUid}/${target.chatId}`).update({type:"direct", peerId:target.user.uid});
+        await db.ref(`blockedDirectChats/${target.chatId}/blockedBy/${this.currentUid}`).set(true);
+      }
+      await db.ref(`blockedUsers/${this.currentUid}/${target.user.uid}`).set({uid:target.user.uid,name:target.user.name||"",chatId:target.chatId||getDirectChatId(this.currentUid,target.user.uid),blockedAt:firebase.database.ServerValue.TIMESTAMP});
+      if(target.chatId) await db.ref(`userChats/${this.currentUid}/${target.chatId}`).remove();
+      await this.closeContextChat(target.chatId);
+      showToast(`${target.user.name||"User"}-কে Block করা হয়েছে`,"success");
+    } catch(err) { showToast("Block করা যায়নি: "+err.message,"error"); }
+  },
+
+  async handleDeleteUser() {
+    const target=this.contextTargetUser; this.hideUserContextMenu();
+    if(!target?.user?.uid || !this.currentUid) return;
+    try {
+      const updates={}; if(target.chatId) updates[`userChats/${this.currentUid}/${target.chatId}`]=null;
+      updates[`contacts/${this.currentUid}/${target.user.uid}`]=null;
+      updates[`hiddenContacts/${this.currentUid}/${target.user.uid}`]={hiddenAt:firebase.database.ServerValue.TIMESTAMP};
+      await db.ref().update(updates); await this.closeContextChat(target.chatId);
+      showToast("Chat / Contact মুছে ফেলা হয়েছে","success");
+    } catch(err) { showToast("Delete করা যায়নি: "+err.message,"error"); }
+  },
+
+  async handleReportUser() {
+    const target=this.contextTargetUser; this.hideUserContextMenu();
+    if(!target?.user?.uid || !this.currentUid || target.user.uid===this.currentUid) return;
+    try {
+      const ref=db.ref(`userReports/${target.user.uid}`).push();
+      await ref.set({reportedUid:target.user.uid,reportedName:target.user.name||"",reportedBy:this.currentUid,timestamp:firebase.database.ServerValue.TIMESTAMP});
+      showToast("User report জমা হয়েছে","success");
+    } catch(err) { showToast("Report পাঠানো যায়নি: "+err.message,"error"); }
+  },
   bindGroupContextMenu() {
     if (this._ctxBound) return;
     this._ctxBound = true;
@@ -744,6 +834,11 @@ const ChatListManager = {
     this.hideGroupContextMenu();
     if (!group || !group.id || !this.currentUid) return;
 
+    if (group.ownerUid === this.currentUid || group.createdBy === this.currentUid || group.members?.[this.currentUid] === "owner") {
+      showToast("Group Owner আগে ownership transfer করুন অথবা Group Delete করুন", "error");
+      return;
+    }
+
     try {
       await db.ref(`groups/${group.id}/members/${this.currentUid}`).remove();
       await db.ref(`userChats/${this.currentUid}/${group.id}`).remove();
@@ -765,7 +860,7 @@ const ChatListManager = {
     if (!group || !group.id || !this.currentUid) return;
 
     try {
-      const isCreator = group.createdBy === this.currentUid || group.members?.[this.currentUid] === "admin";
+      const isCreator = group.createdBy === this.currentUid || group.ownerUid === this.currentUid || ["owner", "admin"].includes(group.members?.[this.currentUid]);
       if (isCreator) {
         const memberIds = Object.keys(group.members || {});
         const updates = {
@@ -781,8 +876,9 @@ const ChatListManager = {
         }
         showToast(`"${group.name}" গ্রুপটি ডিলিট করা হয়েছে`, "info");
       } else {
+        await db.ref(`groups/${group.id}/members/${this.currentUid}`).remove();
         await db.ref(`userChats/${this.currentUid}/${group.id}`).remove();
-        showToast("তোমার চ্যাট লিস্ট থেকে গ্রুপটি সরানো হয়েছে", "info");
+        showToast("গ্রুপ থেকে বের হয়ে চ্যাট মুছে ফেলা হয়েছে", "info");
       }
 
       if (ChatManager?.currentChat?.chatId === group.id) {
@@ -885,7 +981,8 @@ const ChatListManager = {
       createdAt: now,
       lastMessage: `${AuthManager.currentProfile?.name || "Someone"} গ্রুপটি তৈরি করেছে`,
       lastTime: now,
-      members
+      ownerUid: this.currentUid,
+      members: { ...members, [this.currentUid]: "owner" }
     };
 
     try {
