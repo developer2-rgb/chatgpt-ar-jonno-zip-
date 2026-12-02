@@ -400,7 +400,7 @@ const ChatListManager = {
       const userName = info?.name || user.name || user.email || "Blocked User";
       const item = document.createElement("div"); item.className = "chat-item";
       item.innerHTML = `<div class="avatar-wrapper"><div class="avatar-fallback">${escapeHTML(getInitials(userName))}</div></div><div class="chat-item-body"><div class="chat-item-top"><span class="chat-item-name">${escapeHTML(userName)}</span><button type="button" class="unblock-mini-btn">Unblock</button></div><div class="chat-item-bottom"><span class="chat-item-preview">Blocked User</span></div></div>`;
-      item.querySelector(".unblock-mini-btn")?.addEventListener("click", async e => { e.stopPropagation(); try { await db.ref(`blockedUsers/${this.currentUid}/${userId}`).remove(); showToast(userName + " আনব্লক করা হয়েছে", "success"); } catch (err) { showToast("আনব্লক করা যায়নি: " + err.message, "error"); } });
+      item.querySelector(".unblock-mini-btn")?.addEventListener("click", async e => { e.stopPropagation(); try { await db.ref(`blockedDirectChats/${info?.chatId || getDirectChatId(this.currentUid,userId)}/blockedBy/${this.currentUid}`).remove(); await db.ref(`blockedUsers/${this.currentUid}/${userId}`).remove(); showToast(userName + " আনব্লক করা হয়েছে", "success"); } catch (err) { showToast("আনব্লক করা যায়নি: " + err.message, "error"); } });
       container.appendChild(item);
     });
   },
@@ -729,7 +729,11 @@ const ChatListManager = {
     const target=this.contextTargetUser; this.hideUserContextMenu();
     if(!target?.user?.uid || !this.currentUid || target.user.uid===this.currentUid) return;
     try {
-      await db.ref(`blockedUsers/${this.currentUid}/${target.user.uid}`).set({uid:target.user.uid,name:target.user.name||"",blockedAt:firebase.database.ServerValue.TIMESTAMP});
+      if (target.chatId) {
+        await db.ref(`userChats/${this.currentUid}/${target.chatId}`).update({type:"direct", peerId:target.user.uid});
+        await db.ref(`blockedDirectChats/${target.chatId}/blockedBy/${this.currentUid}`).set(true);
+      }
+      await db.ref(`blockedUsers/${this.currentUid}/${target.user.uid}`).set({uid:target.user.uid,name:target.user.name||"",chatId:target.chatId||getDirectChatId(this.currentUid,target.user.uid),blockedAt:firebase.database.ServerValue.TIMESTAMP});
       if(target.chatId) await db.ref(`userChats/${this.currentUid}/${target.chatId}`).remove();
       await this.closeContextChat(target.chatId);
       showToast(`${target.user.name||"User"}-কে Block করা হয়েছে`,"success");
