@@ -18,6 +18,7 @@ const ChatListManager = {
   userChatsMeta: {},
   blockedGroupsMap: {},
   blockedUsersMap: {},
+  hiddenContactsMap: {},
   contactsMap: {},
   contextTargetGroup: null,
   contextTargetUser: null,
@@ -43,6 +44,7 @@ const ChatListManager = {
     this.listenMyChatSummaries();
     this.listenBlockedGroups();
     this.listenBlockedUsers();
+    this.listenHiddenContacts();
     this.listenContacts();
   },
 
@@ -285,6 +287,7 @@ const ChatListManager = {
       }
 
       try {
+        await db.ref(`hiddenContacts/${this.currentUid}/${friendUid}`).remove();
         await db.ref(`contacts/${this.currentUid}/${friendUid}`).set({
           uid: friendUid,
           email: friendObj.email || targetEmail,
@@ -463,6 +466,13 @@ const ChatListManager = {
     });
   },
 
+  listenHiddenContacts() {
+    db.ref(`hiddenContacts/${this.currentUid}`).on("value", snap => {
+      this.hiddenContactsMap = snap.val() || {};
+      this.renderFriendsList();
+    });
+  },
+
   listenContacts() {
     db.ref(`contacts/${this.currentUid}`).on("value", (snap) => {
       this.contactsMap = snap.val() || {};
@@ -478,7 +488,7 @@ const ChatListManager = {
 
     const others = Object.values(this.usersMap).filter((u) => {
       if (!u || u.uid === this.currentUid) return false;
-      if (this.blockedUsersMap?.[u.uid]) return false;
+      if (this.blockedUsersMap?.[u.uid] || this.hiddenContactsMap?.[u.uid]) return false;
       if (hasExplicitContacts && !this.contactsMap[u.uid]) return false;
       if (!this.searchQuery) return true;
       return (u.name || "").toLowerCase().includes(this.searchQuery) ||
@@ -523,7 +533,7 @@ const ChatListManager = {
       const friendChatId = getDirectChatId(this.currentUid, friend.uid);
       this.bindUserContextTarget(item, friend, friendChatId, "contact");
       item.addEventListener("click", (e) => {
-        if (item.dataset.contextTriggered === "1") { item.dataset.contextTriggered = "0"; e.preventDefault(); return; }
+        if (item.dataset.contextTriggered === "1") { item.dataset.contextTriggered = "0"; e.preventDefault(); e.stopPropagation(); return; }
         document.getElementById("app-view")?.classList.add("chat-open");
         ChatManager.openDirectChat(friendChatId, friend);
       });
@@ -673,6 +683,7 @@ const ChatListManager = {
       }
 
       item.addEventListener("click", (e) => {
+        if (item.dataset.contextTriggered === "1") { item.dataset.contextTriggered = "0"; e.preventDefault(); e.stopPropagation(); return; }
         if (longPressed) {
           e.preventDefault();
           e.stopPropagation();
@@ -750,6 +761,7 @@ const ChatListManager = {
     try {
       const updates={}; if(target.chatId) updates[`userChats/${this.currentUid}/${target.chatId}`]=null;
       updates[`contacts/${this.currentUid}/${target.user.uid}`]=null;
+      updates[`hiddenContacts/${this.currentUid}/${target.user.uid}`]={hiddenAt:firebase.database.ServerValue.TIMESTAMP};
       await db.ref().update(updates); await this.closeContextChat(target.chatId);
       showToast("Chat / Contact মুছে ফেলা হয়েছে","success");
     } catch(err) { showToast("Delete করা যায়নি: "+err.message,"error"); }
@@ -834,6 +846,11 @@ const ChatListManager = {
     this.hideGroupContextMenu();
     if (!group || !group.id || !this.currentUid) return;
 
+    if (group.ownerUid === this.currentUid || group.members?.[this.currentUid] === "owner") {
+      showToast("Group Owner আগে ownership transfer করুন অথবা Group Delete করুন", "error");
+      return;
+    }
+
     try {
       await db.ref(`groups/${group.id}/members/${this.currentUid}`).remove();
       await db.ref(`userChats/${this.currentUid}/${group.id}`).remove();
@@ -871,8 +888,9 @@ const ChatListManager = {
         }
         showToast(`"${group.name}" গ্রুপটি ডিলিট করা হয়েছে`, "info");
       } else {
+        await db.ref(`groups/${group.id}/members/${this.currentUid}`).remove();
         await db.ref(`userChats/${this.currentUid}/${group.id}`).remove();
-        showToast("তোমার চ্যাট লিস্ট থেকে গ্রুপটি সরানো হয়েছে", "info");
+        showToast("গ্রুপ থেকে বের হয়ে চ্যাট মুছে ফেলা হয়েছে", "info");
       }
 
       if (ChatManager?.currentChat?.chatId === group.id) {
@@ -975,7 +993,8 @@ const ChatListManager = {
       createdAt: now,
       lastMessage: `${AuthManager.currentProfile?.name || "Someone"} গ্রুপটি তৈরি করেছে`,
       lastTime: now,
-      members
+      ownerUid: this.currentUid,
+      members: { ...members, [this.currentUid]: "owner" }
     };
 
     try {
