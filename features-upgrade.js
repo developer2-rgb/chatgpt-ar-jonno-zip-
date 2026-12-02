@@ -12,7 +12,7 @@
   let audioContext = null, lastSeenMessage = null, lastDeleted = null, lastDeleteTimer = null;
 
   function sound(freq=740, duration=.16) {
-    if (muted(ChatManager?.currentChat?.chatId)) return;
+    if (muted(ChatManager?.currentChat?.chatId) || pref('mute_notifications',false)) return;
     try {
       audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
       if (audioContext.state==='suspended') audioContext.resume();
@@ -41,7 +41,7 @@
       <label class="cx-setting-row"><span>Language / ভাষা</span><select id="cx-language"><option value="bn">বাংলা</option><option value="en">English</option></select></label>
       <label class="cx-setting-row"><span>Theme</span><select id="cx-theme"><option value="dark">Dark</option><option value="light">Light</option><option value="gold">Golden</option><option value="ocean">Ocean</option></select></label>
       <button type="button" id="cx-enable-notifications" class="settings-action-btn">🔔 Enable browser notifications</button>
-      <button type="button" id="cx-clear-local" class="settings-action-btn danger">🧹 Clear my local chat view data</button>
+      <button type="button" id="cx-clear-local" class="settings-action-btn danger">🧹 Delete all messages in current chat for me</button>
       <p class="settings-sub">Notification permission browser থেকে নিতে হবে। Chat mute আলাদা করে chat header-এর menu থেকে সেট করা যাবে।</p>`;
     host.appendChild(card);
     $('cx-mute-all').checked=pref('mute_all'); $('cx-mute-sound').checked=pref('mute_notifications');
@@ -55,7 +55,7 @@
     $('cx-language').onchange=e=>{localStorage.setItem('cx_language',e.target.value);document.documentElement.lang=e.target.value;showToast(e.target.value==='bn'?'ভাষা বাংলা নির্বাচন করা হয়েছে':'Language set to English','success');};
     $('cx-theme').onchange=e=>applyTheme(e.target.value);
     $('cx-enable-notifications').onclick=async()=>{if(!('Notification'in window))return showToast('এই browser notification support করে না','error');const p=await Notification.requestPermission();showToast(p==='granted'?'Notification চালু হয়েছে':'Notification permission পাওয়া যায়নি',p==='granted'?'success':'error');};
-    $('cx-clear-local').onclick=()=>{if(!confirm('শুধু এই ডিভাইসের local preferences reset করবেন? Server-এর message delete হবে না।'))return;['mute_all','mute_notifications','gold_messages','reduced_motion','theme','language'].forEach(k=>localStorage.removeItem('cx_'+k));location.reload();};
+    $('cx-clear-local').onclick=()=>{const chat=ChatManager?.currentChat;if(!chat||!ChatManager.currentUid)return showToast('আগে একটি chat খুলুন','error');if(!confirm('এই chat-এর সব message শুধু আপনার view থেকে মুছবেন? অন্যদের কাছে থাকবে।'))return;const ids=Object.keys(ChatManager.messagesCache||{});try{const updates={};ids.forEach(id=>updates['messages/'+chat.chatId+'/'+id+'/deletedFor/'+ChatManager.currentUid]=true);if(ids.length)await db.ref().update(updates);showToast('এই chat-এর message শুধু আপনার জন্য মুছে ফেলা হয়েছে','success');}catch(e){showToast('Delete করা যায়নি: '+e.message,'error');}};
   }
   function applyTheme(theme) {
     localStorage.setItem('cx_theme',theme);
@@ -78,7 +78,7 @@
       const name=row.querySelector('.message-sender')?.textContent;
       const text=row.querySelector('.message-text')?.textContent;
       const mine=row.classList.contains('mine');
-      const peer=mine?AuthManager?.currentProfile:Object.values(ChatListManager?.usersMap||{}).find(u=>u?.name===name);
+      const peer=mine?AuthManager?.currentProfile:(ChatManager?.currentChat?.type==='direct'?ChatListManager?.usersMap?.[ChatManager.currentChat.peerUid]:Object.values(ChatListManager?.usersMap||{}).find(u=>u?.name===name));
       const premium=!!(peer?.isPremium||peer?.tier==='premium');
       row.classList.toggle('cx-premium-message',pref('gold_messages',true)&&premium&&!text?.startsWith('এই মেসেজটি মুছে'));
     });
