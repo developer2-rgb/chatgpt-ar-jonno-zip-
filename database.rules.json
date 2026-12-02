@@ -41,7 +41,7 @@
         "members": {
           "$memberUid": {
             ".validate": "($memberUid === data.parent().parent().child('ownerUid').val() && newData.val() === 'owner') || ($memberUid !== data.parent().parent().child('ownerUid').val() && (!newData.exists() || newData.val() === 'admin' || newData.val() === 'member'))",
-            ".write": "auth != null && (root.child('groups').child($groupId).child('members').child(auth.uid).val() === 'owner' || root.child('groups').child($groupId).child('members').child(auth.uid).val() === 'admin' || (auth.uid === $memberUid && newData.val() === 'member' && root.child('groups').child($groupId).child('inviteCode').exists() && root.child('groups').child($groupId).child('requireAdminApproval').val() !== true))"
+            ".write": "auth != null && (root.child('groups').child($groupId).child('members').child(auth.uid).val() === 'owner' || root.child('groups').child($groupId).child('members').child(auth.uid).val() === 'admin' || (auth.uid === $memberUid && data.exists() && !newData.exists()))"
           }
         },
         "lastMessage": {
@@ -88,6 +88,42 @@
         "$uid": {
           ".read": "auth != null && (auth.uid === $uid || root.child('groups').child($groupId).child('members').child(auth.uid).val() === 'owner' || root.child('groups').child($groupId).child('members').child(auth.uid).val() === 'admin')",
           ".write": "auth != null && ((auth.uid === $uid && root.child('groups').child($groupId).child('requireAdminApproval').val() === true && (!data.exists() || data.child('status').val() === 'pending') && newData.child('uid').val() === auth.uid && newData.child('status').val() === 'pending') || root.child('groups').child($groupId).child('members').child(auth.uid).val() === 'owner' || root.child('groups').child($groupId).child('members').child(auth.uid).val() === 'admin')"
+        }
+      }
+    },
+    "blockedGroups": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "blockedUsers": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "contacts": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "groupReports": {
+      "$groupId": {
+        ".read": "auth != null && auth.token.email === 'iononto2012@gmail.com'",
+        "$reportId": {
+          ".write": "auth != null && !data.exists() && newData.child('reportedBy').val() === auth.uid && newData.child('groupId').val() === $groupId",
+          ".validate": "newData.hasChildren(['groupId','reportedBy','timestamp'])"
+        }
+      }
+    },
+    "userReports": {
+      "$targetUid": {
+        ".read": "auth != null && auth.token.email === 'iononto2012@gmail.com'",
+        "$reportId": {
+          ".write": "auth != null && !data.exists() && $targetUid !== auth.uid && newData.child('reportedBy').val() === auth.uid && newData.child('reportedUid').val() === $targetUid",
+          ".validate": "newData.hasChildren(['reportedUid','reportedBy','timestamp'])"
         }
       }
     }
