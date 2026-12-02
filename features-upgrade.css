@@ -1,0 +1,19 @@
+/* CircleX upgrade layer */
+.cx-setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border-subtle);color:var(--text-primary);font-size:.88rem}
+.cx-setting-row select{max-width:145px;padding:8px;border-radius:9px;background:var(--bg-main);color:var(--text-primary);border:1px solid var(--border-subtle)}
+.cx-premium-message .message-bubble{background:linear-gradient(135deg,#6d4b08,#c28b16 55%,#f1d47a)!important;color:#241700!important;border:1px solid rgba(255,220,120,.7);box-shadow:0 5px 22px rgba(210,160,35,.16)}
+.cx-premium-message .message-meta,.cx-premium-message .message-sender{color:#3a2700!important}
+.cx-profile-card{display:flex;flex-direction:column;gap:12px;min-width:0}
+.cx-profile-banner{width:100%;max-height:190px;object-fit:cover;border-radius:14px}
+.cx-profile-head{display:flex;align-items:center;gap:14px;min-width:0}
+.cx-profile-avatar{width:72px;height:72px;object-fit:cover;border-radius:50%;flex-shrink:0;border:2px solid var(--accent)}
+.cx-fallback{display:grid;place-items:center;background:var(--accent);color:white;font-weight:800}
+.cx-profile-head h3{margin:0 0 6px;overflow-wrap:anywhere}.cx-profile-head p,.cx-profile-bio{color:var(--text-secondary);overflow-wrap:anywhere}
+.cx-undo-delete{position:fixed;z-index:10000;bottom:22px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:18px;padding:12px 16px;border-radius:12px;background:#242424;color:#fff;box-shadow:0 8px 30px #0005}
+.cx-undo-delete button{border:0;background:transparent;color:#f5c451;font-weight:800;cursor:pointer}
+#chat-info-modal .modal-card{max-height:min(88dvh,760px);overflow-y:auto;overscroll-behavior:contain}
+#chat-info-body{min-height:0;overflow:visible}
+.cx-reduced-motion *,html.cx-reduced-motion *::before,html.cx-reduced-motion *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+html.cx-gold-theme{--accent:#c99a2e}
+html.cx-ocean-theme{--accent:#0891b2}
+@media(max-width:600px){#chat-info-modal .modal-card{width:calc(100vw - 20px);max-height:92dvh}.cx-profile-banner{max-height:140px}}
