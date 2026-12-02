@@ -44,6 +44,12 @@
           }
         }
       }
+    },
+    "callInvites": {
+      ".read": "auth != null && auth.uid === $targetUid",
+      "$callId": {
+        ".write": "auth != null && (auth.uid === $targetUid || (root.child('groups').child(newData.child('chatId').val()).child('members').child(auth.uid).exists() && root.child('groups').child(newData.child('chatId').val()).child('members').child($targetUid).exists()) || (root.child('userChats').child(auth.uid).child(newData.child('chatId').val()).exists() && root.child('userChats').child($targetUid).child(newData.child('chatId').val()).exists()))"
+      }
     }
   }
 }
