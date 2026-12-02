@@ -37,6 +37,7 @@ const ChatListManager = {
     this.bindThreeDotMenu();
     this.bindGroupContextMenu();
     this.bindUserContextMenu();
+    this.bindBlankAreaContextMenu();
     this.bindBottomNav();
     this.bindModals();
     this.listenUsers();
@@ -256,6 +257,131 @@ const ChatListManager = {
         await auth.signOut();
       }
     });
+  },
+
+
+  bindBlankAreaContextMenu() {
+    const root = document.getElementById("app-view");
+    const menu = document.getElementById("blank-area-context-menu");
+    if (!root || !menu || root.dataset.blankContextBound === "1") return;
+    root.dataset.blankContextBound = "1";
+
+    const ignored = [
+      "input", "textarea", "select", "button", "a", "[contenteditable='true']",
+      ".chat-item", ".message-row", ".message-bubble", ".group-context-menu",
+      ".three-dot-dropdown", ".modal-backdrop", ".emoji-picker", ".attach-popup",
+      ".chat-header", ".message-input-bar", ".sidebar-header", ".bottom-nav-bar",
+      ".sidebar-tabs", ".search-bar-wrap", ".current-user-box"
+    ].join(",");
+
+    root.addEventListener("contextmenu", (e) => {
+      if (root.classList.contains("hidden") || e.target.closest(ignored)) return;
+      if (e.target !== root && !e.target.closest(".sidebar, .chat-panel")) return;
+      e.preventDefault();
+      this.hideUserContextMenu();
+      this.hideGroupContextMenu();
+      this.openBlankAreaContextMenu(e.clientX, e.clientY);
+    });
+
+    menu.addEventListener("click", (e) => {
+      const item = e.target.closest("[data-blank-action]");
+      if (!item) return;
+      e.preventDefault();
+      const action = item.dataset.blankAction;
+      this.hideBlankAreaContextMenu();
+
+      if (action === "add-contact") {
+        const input = document.getElementById("new-contact-email");
+        if (input) input.value = "";
+        document.getElementById("add-contact-modal")?.classList.remove("hidden");
+        input?.focus();
+      } else if (action === "create-group") {
+        this.openGroupModal();
+      } else if (action === "theme") {
+        document.getElementById("menu-change-theme-btn")?.click();
+      } else if (action === "light-dark") {
+        document.getElementById("menu-light-dark-btn")?.click();
+      } else if (action === "more-info") {
+        document.getElementById("menu-linked-device-btn")?.click();
+      } else if (action === "app-info") {
+        document.getElementById("menu-about-btn")?.click();
+      } else if (action === "support") {
+        this.openSupportWindow();
+      } else if (action === "exit") {
+        document.getElementById("menu-logout-btn")?.click();
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!menu.classList.contains("hidden") && !menu.contains(e.target)) {
+        this.hideBlankAreaContextMenu();
+      }
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") this.hideBlankAreaContextMenu();
+    });
+  },
+
+  openBlankAreaContextMenu(x, y) {
+    const menu = document.getElementById("blank-area-context-menu");
+    if (!menu) return;
+    menu.classList.remove("hidden");
+    menu.style.display = "flex";
+    menu.style.left = "0px";
+    menu.style.top = "0px";
+    const rect = menu.getBoundingClientRect();
+    const left = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8));
+    const top = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8));
+    menu.style.left = left + "px";
+    menu.style.top = top + "px";
+  },
+
+  hideBlankAreaContextMenu() {
+    const menu = document.getElementById("blank-area-context-menu");
+    menu?.classList.add("hidden");
+    if (menu) menu.style.display = "none";
+  },
+
+  openSupportWindow() {
+    let modal = document.getElementById("circlex-support-modal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "circlex-support-modal";
+      modal.className = "modal-backdrop";
+      modal.setAttribute("role", "dialog");
+      modal.setAttribute("aria-modal", "true");
+      modal.innerHTML = `
+        <div class="modal-card">
+          <div class="modal-header">
+            <h3>CircleX Support</h3>
+            <button type="button" class="icon-btn" data-support-close aria-label="Close">✕</button>
+          </div>
+          <div class="modal-body">
+            <p class="settings-sub">আপনার সমস্যা বা মতামত লিখুন। ইমেইল যাবে <strong>iononto2012@gmail.com</strong> ঠিকানায়।</p>
+            <textarea id="circlex-support-message" rows="5" placeholder="আপনার মেসেজ লিখুন..." style="width:100%;resize:vertical;padding:10px;border:1px solid var(--border-subtle);border-radius:10px;background:var(--bg-main);color:var(--text-primary);font:inherit"></textarea>
+            <button type="button" class="btn-primary" data-support-send>ইমেইল লিখে পাঠান</button>
+          </div>
+        </div>`;
+      document.body.appendChild(modal);
+      modal.addEventListener("click", (e) => {
+        if (e.target === modal || e.target.closest("[data-support-close]")) {
+          modal.classList.add("hidden");
+        }
+        if (e.target.closest("[data-support-send]")) {
+          const message = document.getElementById("circlex-support-message")?.value.trim();
+          if (!message) {
+            showToast("আগে আপনার মেসেজ লিখুন", "error");
+            return;
+          }
+          const subject = encodeURIComponent("CircleX Support");
+          const body = encodeURIComponent(message + "\n\nAccount: " + (auth?.currentUser?.email || ""));
+          window.location.href = "mailto:iononto2012@gmail.com?subject=" + subject + "&body=" + body;
+          modal.classList.add("hidden");
+        }
+      });
+    }
+    modal.classList.remove("hidden");
+    document.getElementById("circlex-support-message")?.focus();
   },
 
   bindModals() {

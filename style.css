@@ -1225,3 +1225,26 @@ html.cx-platinum-user .cx-saved-icon{background:linear-gradient(135deg,#eef2f7,#
     background: color-mix(in srgb, var(--accent, #64748b) 72%, transparent);
   }
 }
+
+
+/* Blank-area WhatsApp-style app context menu */
+.blank-area-context-menu {
+  position: fixed;
+  z-index: 1800;
+  width: 232px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(18px);
+}
+.blank-area-context-menu .group-menu-item {
+  min-height: 38px;
+  white-space: nowrap;
+}
+.blank-area-context-menu .group-menu-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
