@@ -458,6 +458,7 @@
 
   async function hangup() {
     stopRingtone();
+    if (window.CircleXNative?.setCallAudioMode) window.CircleXNative.setCallAudioMode(false);
     await finalizeCallLog(callOutcome);
     if (room) { const old = room; room = null; await old.disconnect(); }
     if (activeInvite) {
