@@ -231,26 +231,56 @@
         $('premium-modal').classList.add('hidden'); showToast('Request Admin Panel-এ পাঠানো হয়েছে', 'success');
       } catch(e) { showToast('Request পাঠানো যায়নি: ' + e.message, 'error'); }
     });
-    // Admin sees a live in-app queue. Email notification requires a trusted Cloud Function.
-    if (isAdminAccount()) {
-      db.ref('premiumRequests').on('value', snap => {
-        const panel = $('admin-premium-panel'); if (!panel) return;
+    // Admin queue is attached after Firebase Auth resolves, not only at page load.
+  }
+
+  function initAdminPanel() {
+    let requestListener = null;
+    auth.onAuthStateChanged(user => {
+      const panel = $('admin-premium-panel');
+      if (!panel) return;
+      const admin = (user?.email || '').trim().toLowerCase() === ADMIN_EMAIL;
+      panel.classList.toggle('hidden', !admin);
+      if (requestListener) {
+        db.ref('premiumRequests').off('value', requestListener);
+        requestListener = null;
+      }
+      if (!admin) {
+        $('premium-request-queue')?.remove();
+        return;
+      }
+      const renderQueue = snap => {
         let queue = $('premium-request-queue');
-        if (!queue) { queue = document.createElement('div'); queue.id='premium-request-queue'; panel.appendChild(queue); }
+        if (!queue) { queue = document.createElement('div'); queue.id = 'premium-request-queue'; panel.appendChild(queue); }
         const entries = Object.entries(snap.val() || {}).filter(([,r]) => r?.status === 'pending');
         queue.innerHTML = `<h4>Payment Requests (${entries.length})</h4>` + (entries.length ? entries.map(([id,r]) => `<div class="premium-request-row"><strong>${safe(r.name || r.email)}</strong><small>${safe(r.email)} · ${safe(r.method)} · ${safe(r.transactionId)} · ${safe(r.senderNumber)}</small><div><button class="mini-action" data-approve="${safe(id)}">Approve Premium</button><button class="mini-action danger" data-reject="${safe(id)}">Reject</button></div></div>`).join('') : '<p class="settings-sub">No pending requests.</p>');
         queue.querySelectorAll('[data-approve]').forEach(b => b.onclick = async () => {
           const r = entries.find(([id]) => id === b.dataset.approve)?.[1]; if (!r) return;
-          const updates = {}; updates[`users/${r.uid}/isPremium`] = true; updates[`users/${r.uid}/tier`] = 'premium'; updates[`users/${r.uid}/premiumRequest`] = 'approved'; updates[`premiumRequests/${b.dataset.approve}/status`] = 'approved'; updates[`premiumRequests/${b.dataset.approve}/reviewedAt`] = Date.now();
-          await db.ref().update(updates); showToast('Premium approved', 'success');
+          try {
+            const updates = {};
+            updates[`users/${r.uid}/isPremium`] = true;
+            updates[`users/${r.uid}/tier`] = 'premium';
+            updates[`users/${r.uid}/premiumRequest`] = 'approved';
+            updates[`premiumRequests/${b.dataset.approve}/status`] = 'approved';
+            updates[`premiumRequests/${b.dataset.approve}/reviewedAt`] = Date.now();
+            await db.ref().update(updates);
+            showToast('Premium approved', 'success');
+          } catch (e) { showToast('Approve failed: ' + e.message, 'error'); }
         });
-        queue.querySelectorAll('[data-reject]').forEach(b => b.onclick = async () => { await db.ref(`premiumRequests/${b.dataset.reject}`).update({status:'rejected', reviewedAt:Date.now()}); showToast('Request rejected', 'info'); });
-      });
-    }
+        queue.querySelectorAll('[data-reject]').forEach(b => b.onclick = async () => {
+          try {
+            await db.ref(`premiumRequests/${b.dataset.reject}`).update({status:'rejected', reviewedAt:Date.now()});
+            showToast('Request rejected', 'info');
+          } catch (e) { showToast('Reject failed: ' + e.message, 'error'); }
+        });
+      };
+      requestListener = renderQueue;
+      db.ref('premiumRequests').on('value', requestListener, error => showToast('Admin request queue unavailable: ' + error.message, 'error'));
+    });
   }
 
   function init() {
-    initProfile(); initGroups(); initPremium();
+    initProfile(); initGroups(); initPremium(); initAdminPanel();
     const originalInfo = ChatManager.openChatInfoModal.bind(ChatManager);
     ChatManager.openChatInfoModal = function() {
       if (this.currentChat?.type === 'group') { renderGroupInfo(); $('chat-info-modal')?.classList.remove('hidden'); }
