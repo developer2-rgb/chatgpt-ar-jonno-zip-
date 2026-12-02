@@ -1160,3 +1160,68 @@ html.cx-platinum-user .cx-saved-icon{background:linear-gradient(135deg,#eef2f7,#
 .cx-media-edit-tools button{border:1px solid var(--border-subtle);background:var(--bg-main);color:var(--text-primary);border-radius:8px;padding:6px 9px;font-size:.75rem;cursor:pointer}
 #media-preview-img{max-width:120px;max-height:110px;object-fit:contain;transition:filter .15s,transform .15s}
 @media(max-width:520px){.cx-composer-menu,.cx-design-menu{min-width:170px}.cx-media-edit-tools{width:100%}.cx-media-edit-tools button{flex:1}}
+
+
+/* CircleX refined scrollbars — subtle, slim and theme-aware */
+:root {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text-muted, #8792a2) 42%, transparent) transparent;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text-muted, #8792a2) 38%, transparent) transparent;
+}
+*::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 20px;
+}
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-muted, #8792a2) 38%, transparent);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 20px;
+  min-height: 34px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--accent, #64748b) 72%, transparent);
+  border: 1px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-corner { background: transparent; }
+.list-container, .settings-panel, .messages-container, #messages-container {
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+#settings-saved-messages-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+#media-preview-bar {
+  align-items: center;
+  gap: 10px;
+}
+#media-preview-img {
+  max-width: 132px;
+  max-height: 112px;
+  object-fit: contain;
+  border-radius: 10px;
+  background: var(--bg-surface, rgba(127,127,127,.08));
+}
+
+/* Fallback colours for browsers without CSS color-mix support */
+*::-webkit-scrollbar-thumb { background: rgba(120, 132, 150, .42); }
+*::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, .72); }
+
+@supports (color: color-mix(in srgb, white, black)) {
+  *::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--text-muted, #8792a2) 38%, transparent);
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, var(--accent, #64748b) 72%, transparent);
+  }
+}

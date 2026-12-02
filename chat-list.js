@@ -524,6 +524,8 @@ const ChatListManager = {
     const entries = [];
 
     Object.entries(this.userChatsMeta).forEach(([chatId, meta]) => {
+      // Saved Messages belongs under Settings, never in the ordinary chat list.
+      if (meta?.isSavedMessages || String(chatId).startsWith("saved_")) return;
       if (meta && meta.type === "group") return;
       const peerId = meta?.peerId || chatId.split("_").find((id) => id !== this.currentUid);
       const peer = this.usersMap[peerId];
