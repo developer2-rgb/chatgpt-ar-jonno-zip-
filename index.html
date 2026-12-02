@@ -18,6 +18,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+  <style>.cx-app-logo-image{width:100%;height:100%;object-fit:contain;border-radius:inherit;display:block}.brand-logo:has(.cx-app-logo-image){overflow:hidden;display:grid;place-items:center}</style>
 </head>
 <body class="dark-theme" data-app="CircleX" data-db-mode="both">
   <!-- Global Toast / Alert Container -->
@@ -148,6 +149,12 @@
         </div>
 
         <!-- Admin Panel (Visible Only When Logged In as iononto2012@gmail.com) -->
+        <div id="admin-brand-logo-panel" class="settings-card hidden" style="margin-top: 12px;">
+          <h4>🎨 App Logo পরিবর্তন</h4>
+          <p class="settings-sub">ছোট ছবি নির্বাচন করুন। Logo সব ব্যবহারকারীর জন্য পরিবর্তন হবে।</p>
+          <button type="button" id="pick-app-logo-btn" class="settings-action-btn">🖼️ নতুন App Logo নির্বাচন</button>
+          <input type="file" id="app-logo-file" accept="image/*" class="hidden" />
+        </div>
         <div id="admin-premium-panel" class="settings-card hidden" style="margin-top: 12px;">
           <h4>👑 Admin Panel — Premium Review</h4>
           <p class="settings-sub">ইউজারের প্রিমিয়াম রিকোয়েস্ট রিভিউ করে Free বা Premium করুন।</p>
