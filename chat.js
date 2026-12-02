@@ -2,6 +2,21 @@
 const CX_MESSAGE_SOUND_URL = "Itachi%20Mangekyou%20Sharingan%20Sound%20Effect%20%5BgXfLHWTP8fM%5D.mp3";
 function playCircleXMessageSound() { try { const audio = new Audio(CX_MESSAGE_SOUND_URL); audio.volume = 0.7; const result = audio.play(); if (result?.catch) result.catch(() => {}); } catch (_) {} }
 
+async function sendCircleXPushNotification(chatId, messageId) {
+  try {
+    const user = auth?.currentUser;
+    if (!user) return;
+    const idToken = await user.getIdToken();
+    await fetch("https://circlex-livekit-server.onrender.com/push/message", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idToken },
+      body: JSON.stringify({ chatId, messageId })
+    });
+  } catch (error) {
+    console.warn("CircleX push notification request failed:", error?.message || error);
+  }
+}
+
 // Render plain message text as safe clickable URLs. External links open a new tab;
 // CircleX group invite URLs are intercepted by the in-app group preview.
 function linkifyMessageText(value) {
@@ -687,6 +702,7 @@ const ChatManager = {
     };
 
     await syncMessageBoth(chatId, msgId, { ...msgData, timestamp: Date.now() });
+    sendCircleXPushNotification(chatId, msgId);
 
     const previewText = text || (mediaPayload?.mediaType === "image" ? "📷 ছবি" : mediaPayload?.mediaType === "audio" ? "🎙 ভয়েস মেসেজ" : `📎 ${mediaPayload?.fileName || "ফাইল"}`);
     await this.updateChatSummaries(chatId, previewText, now);
@@ -720,6 +736,7 @@ const ChatManager = {
     };
 
     await syncMessageBoth(chatId, msgId, { ...msgData, timestamp: Date.now() });
+    sendCircleXPushNotification(chatId, msgId);
     await this.updateChatSummaries(chatId, "🎙 ভয়েস মেসেজ", now);
     this.clearActionPreview();
   },
