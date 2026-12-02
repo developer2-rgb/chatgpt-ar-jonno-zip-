@@ -1,5 +1,20 @@
 // js/chat.js — Real-Time Messaging, Voice Notes, Long-Press Menu & Delete Choices
 
+async function sendCircleXPushNotification(chatId, messageId) {
+  try {
+    const user = auth?.currentUser;
+    if (!user) return;
+    const idToken = await user.getIdToken();
+    await fetch("https://circlex-livekit-server.onrender.com/push/message", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idToken },
+      body: JSON.stringify({ chatId, messageId })
+    });
+  } catch (error) {
+    console.warn("CircleX push notification request failed:", error?.message || error);
+  }
+}
+
 // Render plain message text as safe clickable URLs. External links open a new tab;
 // CircleX group invite URLs are intercepted by the in-app group preview.
 function linkifyMessageText(value) {
@@ -676,6 +691,7 @@ const ChatManager = {
     };
 
     await syncMessageBoth(chatId, msgId, { ...msgData, timestamp: Date.now() });
+    sendCircleXPushNotification(chatId, msgId);
 
     const previewText = text || (mediaPayload?.mediaType === "image" ? "📷 ছবি" : mediaPayload?.mediaType === "audio" ? "🎙 ভয়েস মেসেজ" : `📎 ${mediaPayload?.fileName || "ফাইল"}`);
     await this.updateChatSummaries(chatId, previewText, now);
@@ -709,6 +725,7 @@ const ChatManager = {
     };
 
     await syncMessageBoth(chatId, msgId, { ...msgData, timestamp: Date.now() });
+    sendCircleXPushNotification(chatId, msgId);
     await this.updateChatSummaries(chatId, "🎙 ভয়েস মেসেজ", now);
     this.clearActionPreview();
   },
