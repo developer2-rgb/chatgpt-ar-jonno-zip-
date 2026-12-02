@@ -16,7 +16,7 @@
 
     const modal = document.createElement("div");
     modal.id = "cx-call-modal"; modal.className = "cx-call-modal hidden";
-    modal.innerHTML = '<div class="cx-call-card"><div class="cx-call-top"><strong id="cx-call-title">CircleX Call</strong><span id="cx-call-status">Connecting…</span></div><div id="cx-call-media" class="cx-call-media"><video id="cx-local-video" autoplay playsinline muted></video><div id="cx-remote-media"></div><div id="cx-remote-audio"></div></div><div id="cx-incoming-actions" class="cx-call-actions hidden"><button type="button" id="cx-call-accept" class="cx-call-accept">Accept</button><button type="button" id="cx-call-reject" class="cx-call-reject">Decline</button></div><div id="cx-active-actions" class="cx-call-actions hidden"><button type="button" id="cx-toggle-mic">Mute</button><button type="button" id="cx-toggle-camera">Camera off</button><button type="button" id="cx-hangup" class="cx-call-reject">End call</button></div></div>';
+    modal.innerHTML = '<div class="cx-call-card"><div class="cx-call-top"><strong id="cx-call-title">CircleX Call</strong><span id="cx-call-status">Connecting…</span></div><div id="cx-call-media" class="cx-call-media"><video id="cx-local-video" autoplay playsinline muted></video><div id="cx-remote-media"></div><div id="cx-remote-audio"></div></div><div id="cx-incoming-actions" class="cx-call-actions hidden"><button type="button" id="cx-call-accept" class="cx-call-accept">Accept</button><button type="button" id="cx-call-reject" class="cx-call-reject">Decline</button></div><div id="cx-active-actions" class="cx-call-actions hidden"><button type="button" id="cx-toggle-mic">Mute</button><button type="button" id="cx-toggle-camera">Camera off</button><button type="button" id="cx-share-screen">Share screen</button><button type="button" id="cx-hangup" class="cx-call-reject">End call</button></div></div>';
     document.body.appendChild(modal);
     $("cx-audio-call").addEventListener("click", () => startCall(false));
     $("cx-video-call").addEventListener("click", () => startCall(true));
@@ -25,6 +25,7 @@
     $("cx-hangup").addEventListener("click", hangup);
     $("cx-toggle-mic").addEventListener("click", toggleMic);
     $("cx-toggle-camera").addEventListener("click", toggleCamera);
+    $("cx-share-screen").addEventListener("click", toggleScreenShare);
   }
 
   function showCall(title, status) {
@@ -188,6 +189,17 @@
     else {
       const pub = [...room.localParticipant.videoTrackPublications.values()].find(p => p.track);
       if (pub?.track) pub.track.attach($("cx-local-video"));
+    }
+  }
+  async function toggleScreenShare() {
+    if (!room) return;
+    try {
+      const enabled = !!room.localParticipant.isScreenShareEnabled;
+      await room.localParticipant.setScreenShareEnabled(!enabled);
+      $("cx-share-screen").textContent = enabled ? "Share screen" : "Stop sharing";
+      $("cx-call-status").textContent = enabled ? "Connected" : "Sharing screen";
+    } catch (e) {
+      showToast("Screen share চালু করা যায়নি: " + (e.message || "permission denied"), "error");
     }
   }
   async function hangup() {
