@@ -142,6 +142,7 @@
     $("cx-call-modal").classList.remove("hidden", "cx-minimized");
   }
   function hideCall() {
+    if (window.CircleXNative?.setCallAudioMode) window.CircleXNative.setCallAudioMode(false);
     $("cx-call-modal")?.classList.add("hidden");
     $("cx-incoming-actions")?.classList.add("hidden");
     $("cx-outgoing-actions")?.classList.add("hidden");
