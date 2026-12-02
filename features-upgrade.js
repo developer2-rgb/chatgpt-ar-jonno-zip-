@@ -103,7 +103,7 @@
     const admin=['owner','admin'].includes(grp.members?.[uid()])||grp.createdBy===uid();
     if(!admin)return;
     const panel=document.createElement('div');panel.id='cx-add-member-panel';panel.className='group-edit-panel';
-    panel.innerHTML='<h4>➕ Add member by email</h4><input id="cx-member-email" type="email" placeholder="member@example.com"><button type="button" id="cx-add-member-btn" class="btn-primary">Add member</button><label class="premium-permission-row"><input type="checkbox" id="cx-admin-review"> Admin approval required for invite links</label><button type="button" id="cx-copy-group-link" class="settings-action-btn">🔗 Copy group invite link</button>';
+    panel.innerHTML='<h4>➕ Add member by email</h4><input id="cx-member-email" type="email" placeholder="member@example.com"><button type="button" id="cx-add-member-btn" class="btn-primary">Add member</button><label class="premium-permission-row"><input type="checkbox" id="cx-admin-review"> Admin approval required for invite links</label><button type="button" id="cx-copy-group-link" class="settings-action-btn">🔗 Copy group invite link</button><div id="cx-group-join-requests"><h4>Pending join requests</h4><p class="settings-sub">Loading…</p></div>';
     body.prepend(panel);
     $('cx-admin-review').checked=!!grp.requireAdminApproval;
     $('cx-admin-review').onchange=async e=>{await db.ref('groups/'+chat.chatId+'/requireAdminApproval').set(e.target.checked);};
@@ -115,6 +115,26 @@
       const [memberUid,memberProfile]=found;if(memberUid===uid())return showToast('নিজেকে group-এ add করা যাবে না','error');if(grp.members?.[memberUid])return showToast('তিনি ইতিমধ্যে member','info');
       try{const groupSnap=await db.ref('groups/'+chat.chatId).once('value');const currentGroup=groupSnap.val()||grp;if(!currentGroup.members||!currentGroup.members[uid()])throw new Error('আপনি এই group-এর member নন');if(!['admin','owner'].includes(currentGroup.members[uid()])&&currentGroup.createdBy!==uid())throw new Error('শুধু group admin member add করতে পারবেন');const updates={};updates['groups/'+chat.chatId+'/members/'+memberUid]='member';updates['userChats/'+memberUid+'/'+chat.chatId]={type:'group',title:currentGroup.name||'Group',lastMessage:'আপনাকে group-এ add করা হয়েছে',lastTime:Date.now(),unread:0};updates['userChats/'+uid()+'/'+chat.chatId+'/lastTime']=Date.now();await db.ref().update(updates);showToast((memberProfile.name||email)+' group-এ add হয়েছে','success');$('cx-member-email').value='';}
     };
+    const requestHost=$('cx-group-join-requests');
+    const renderRequests=async()=>{
+      if(!requestHost)return;
+      try{
+        const snap=await db.ref('groupJoinRequests/'+chat.chatId).once('value');
+        const requests=Object.entries(snap.val()||{}).filter(([,r])=>r&&r.status==='pending');
+        requestHost.innerHTML='<h4>Pending join requests</h4>';
+        if(!requests.length){requestHost.insertAdjacentHTML('beforeend','<p class="settings-sub">কোনো pending request নেই</p>');return;}
+        requests.forEach(([requestUid,request])=>{
+          const row=document.createElement('div');row.className='cx-join-request';
+          const who=document.createElement('span');who.textContent=request.email||requestUid;
+          const accept=document.createElement('button');accept.type='button';accept.textContent='Accept';
+          const reject=document.createElement('button');reject.type='button';reject.textContent='Block';
+          accept.onclick=async()=>{try{const fresh=await db.ref('groups/'+chat.chatId).once('value');const g=fresh.val()||{};if(!['admin','owner'].includes(g.members?.[uid()])&&g.createdBy!==uid())throw new Error('Admin permission required');const updates={};updates['groups/'+chat.chatId+'/members/'+requestUid]='member';updates['userChats/'+requestUid+'/'+chat.chatId]={type:'group',title:g.name||'Group',lastMessage:'আপনার join request accepted হয়েছে',lastTime:Date.now(),unread:0};updates['groupJoinRequests/'+chat.chatId+'/'+requestUid+'/status']='accepted';await db.ref().update(updates);showToast('Join request accepted','success');renderRequests();}catch(e){showToast('Accept করা যায়নি: '+e.message,'error');}};
+          reject.onclick=async()=>{try{await db.ref('groupJoinRequests/'+chat.chatId+'/'+requestUid).update({status:'blocked',reviewedAt:Date.now(),reviewedBy:uid()});showToast('Request block করা হয়েছে','info');renderRequests();}catch(e){showToast('Block করা যায়নি: '+e.message,'error');}};
+          row.append(who,accept,reject);requestHost.appendChild(row);
+        });
+      }catch(e){requestHost.innerHTML='<p class="settings-sub">Join requests পড়া যায়নি: '+escapeHTML(e.message)+'</p>';}
+    };
+    renderRequests();
     $('cx-copy-group-link').onclick=async()=>{
       try{let code=grp.inviteCode;if(!code){code=db.ref('groupInvites').push().key;await db.ref('groups/'+chat.chatId+'/inviteCode').set(code);}
         const link=location.origin+location.pathname+'?joinGroup='+encodeURIComponent(code);
@@ -128,7 +148,15 @@
       const entry=Object.entries(s.val()||{})[0];if(!entry)return showToast('Invite link সঠিক নয়','error');
       const [groupId,g]=entry;if(g.members?.[uid()])return;
       if(g.requireAdminApproval){db.ref('groupJoinRequests/'+groupId+'/'+uid()).set({uid:uid(),email:auth.currentUser.email||'',createdAt:Date.now(),status:'pending'}).then(()=>showToast('Join request admin-এর কাছে পাঠানো হয়েছে','success')).catch(()=>showToast('Request পাঠানো যায়নি; database rules update দরকার','error'));}
-      else showToast('এই invite link-এর জন্য admin approval flow server rules-এ enable করতে হবে','info');
+      else {
+        try{
+          const updates={};updates['groups/'+groupId+'/members/'+uid()]='member';
+          updates['userChats/'+uid()+'/'+groupId]={type:'group',title:g.name||'Group',lastMessage:'আপনি invite link দিয়ে join করেছেন',lastTime:Date.now(),unread:0};
+          await db.ref().update(updates);
+          showToast('Group-এ join হয়েছে','success');
+          history.replaceState({},'',location.pathname);
+        }catch(e){showToast('Join করা যায়নি: '+e.message,'error');}
+      }
     }).catch(()=>{});
   }
   function initMessageNotifications() {
