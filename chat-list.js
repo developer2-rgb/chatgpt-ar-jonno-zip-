@@ -374,7 +374,7 @@ const ChatListManager = {
             return;
           }
           const subject = encodeURIComponent("CircleX Support");
-          const body = encodeURIComponent(message + "\\n\\nAccount: " + (auth?.currentUser?.email || ""));
+          const body = encodeURIComponent(message + "\n\nAccount: " + (auth?.currentUser?.email || ""));
           window.location.href = "mailto:iononto2012@gmail.com?subject=" + subject + "&body=" + body;
           modal.classList.add("hidden");
         }
