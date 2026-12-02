@@ -55,10 +55,11 @@ const MediaManager = {
     if (!file) return;
     if (file.size > 20 * 1024 * 1024) {
       showToast("ফাইলটি ২০ MB-এর বেশি। ছোট ফাইল নির্বাচন করুন।", "error");
-      return;
+      return false;
     }
     this.selectedFile = file;
     this.showPreview(file);
+    return true;
   },
 
   showPreview(file) {
