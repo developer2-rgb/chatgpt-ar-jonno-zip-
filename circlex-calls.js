@@ -244,9 +244,9 @@
     stream.getTracks().forEach(track => track.stop());
   }
 
-  async function connectRoom(roomName, video, attemptId = null) {
+  async function connectRoom(roomName, video, attemptId = null, mediaReady = false) {
     if (!window.LivekitClient?.Room) throw new Error("Call SDK load হয়নি; পেজ reload করে চেষ্টা করুন");
-    await requestCallMedia(video);
+    if (!mediaReady) await requestCallMedia(video);
     if (window.CircleXNative?.setCallAudioMode) window.CircleXNative.setCallAudioMode(true);
     const credentials = await getRoomToken(roomName);
     if (attemptId !== null && attemptId !== callAttempt) return;
@@ -347,6 +347,7 @@
     if (!chat || !uid) return showToast("আগে একটি chat খুলুন", "error");
     if (isSavedChat(chat)) return showToast("Saved Messages-এ call করা যাবে না", "info");
     if (room) return showToast("একটি call ইতিমধ্যে চলছে", "info");
+    try { await requestCallMedia(video); } catch (error) { showToast(error.message || "Microphone permission পাওয়া যায়নি", "error"); return; }
     const callId = makeCallId();
     const call = { callId, chatId: chat.chatId, roomName: chat.chatId, callerUid: uid,
       callerName: AuthManager.currentProfile?.name || "CircleX Member", type: video ? "video" : "audio",
@@ -364,7 +365,7 @@
       $("cx-active-actions").classList.add("hidden");
       $("cx-outgoing-actions").classList.remove("hidden");
       await Promise.all(recipients.map(target => db.ref("callInvites/" + target + "/" + callId).set(call)));
-      await connectRoom(chat.chatId, video, attemptId);
+      await connectRoom(chat.chatId, video, attemptId, true);
       if (attemptId !== callAttempt) return;
       showToast("Call শুরু হয়েছে", "success");
     } catch (e) {
@@ -401,8 +402,9 @@
     callOutcome = "completed";
     stopRingtone();
     try {
+      await requestCallMedia(invite.type === "video");
       await db.ref("callInvites/" + currentUid() + "/" + invite.key).remove();
-      await connectRoom(invite.roomName, invite.type === "video");
+      await connectRoom(invite.roomName, invite.type === "video", null, true);
       incomingInvite = null;
     } catch (e) { showToast(e.message || "Call join করা যায়নি", "error"); await rejectIncoming(); }
   }
