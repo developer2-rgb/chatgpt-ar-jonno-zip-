@@ -3,7 +3,7 @@
   const TOKEN_ENDPOINT = "https://circlex-livekit-server.onrender.com/token";
   const $ = id => document.getElementById(id);
   let room = null, activeInvite = null, incomingInvite = null, ringtoneTimer = null, audioContext = null;
-  let micEnabled = true, cameraEnabled = false, callStartedAt = 0;
+  let micEnabled = true, cameraEnabled = false, screenShareEnabled = false, callStartedAt = 0;
 
   function ensureUI() {
     const actions = document.querySelector(".chat-header-actions");
@@ -194,8 +194,9 @@
   async function toggleScreenShare() {
     if (!room) return;
     try {
-      const enabled = !!room.localParticipant.isScreenShareEnabled;
+      const enabled = screenShareEnabled;
       await room.localParticipant.setScreenShareEnabled(!enabled);
+      screenShareEnabled = !enabled;
       $("cx-share-screen").textContent = enabled ? "Share screen" : "Stop sharing";
       $("cx-call-status").textContent = enabled ? "Connected" : "Sharing screen";
     } catch (e) {
@@ -208,7 +209,7 @@
     if (activeInvite) {
       await Promise.all(activeInvite.recipients.map(target => db.ref("callInvites/" + target + "/" + activeInvite.callId).remove().catch(() => {})));
     }
-    activeInvite = null; incomingInvite = null; hideCall();
+    activeInvite = null; incomingInvite = null; screenShareEnabled = false; hideCall();
   }
 
   document.addEventListener("DOMContentLoaded", () => {
