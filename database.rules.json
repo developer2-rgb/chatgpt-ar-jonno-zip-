@@ -80,6 +80,7 @@
       "$groupId": {
         ".read": "auth != null && (root.child('groups').child($groupId).child('members').child(auth.uid).val() === 'owner' || root.child('groups').child($groupId).child('members').child(auth.uid).val() === 'admin')",
         "$uid": {
+          ".read": "auth != null && (auth.uid === $uid || root.child('groups').child($groupId).child('members').child(auth.uid).val() === 'owner' || root.child('groups').child($groupId).child('members').child(auth.uid).val() === 'admin')",
           ".write": "auth != null && ((auth.uid === $uid && root.child('groups').child($groupId).child('requireAdminApproval').val() === true && (!data.exists() || data.child('status').val() === 'pending') && newData.child('uid').val() === auth.uid && newData.child('status').val() === 'pending') || root.child('groups').child($groupId).child('members').child(auth.uid).val() === 'owner' || root.child('groups').child($groupId).child('members').child(auth.uid).val() === 'admin')"
         }
       }
